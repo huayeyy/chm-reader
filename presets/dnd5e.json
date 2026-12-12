@@ -1,0 +1,54 @@
+{
+  "name": "D&D 5E 不全书默认优先级",
+  "rules": [
+    { "name_contains": "玩家手册2024", "tier": "core", "weight": 2.2 },
+    { "name_contains": "城主指南2024", "tier": "core", "weight": 2.1 },
+    { "name_contains": "怪物图鉴2024", "tier": "core", "weight": 2.1 },
+    { "name_contains": "玩家手册2014", "tier": "core", "weight": 1.7 },
+    { "name_contains": "城主指南2014", "tier": "core", "weight": 1.6 },
+    { "name_contains": "怪物图鉴2014", "tier": "core", "weight": 1.6 },
+    { "name_contains": "玩家速查", "tier": "reference", "weight": 1.25 },
+    { "name_contains": "资源名称译名缩写", "tier": "reference", "weight": 1.1 },
+    { "name_contains": "写在前面", "tier": "reference", "weight": 1.0 },
+    { "name_contains": "更新日志", "tier": "reference", "weight": 0.6 },
+    { "name_contains": "鸣谢", "tier": "reference", "weight": 0.4 },
+    { "name_contains": "贤者谏言", "tier": "reference", "weight": 1.05 },
+    { "name_contains": "破解奥秘", "tier": "thirdparty", "weight": 0.4 },
+    { "name_contains": "合作方资源", "tier": "thirdparty", "weight": 0.35 },
+    { "name_contains": "穆克系列", "tier": "thirdparty", "weight": 0.25 },
+    { "name_contains": "英雄盛宴", "tier": "thirdparty", "weight": 0.25 },
+    { "name_contains": "线上发布", "tier": "thirdparty", "weight": 0.45 },
+    { "name_contains": "模组相关", "tier": "module", "weight": 0.55 }
+  ],
+  "profiles": [
+    {
+      "id": "default",
+      "label": "2024 优先",
+      "desc": "核心2024权重最高，2014与扩展次之，模组与第三方降权",
+      "overrides": []
+    },
+    {
+      "id": "classic2014",
+      "label": "2014 经典优先",
+      "desc": "将 2014 核心三宝书设为最高优先级",
+      "overrides": [
+        { "name_contains": "玩家手册2014", "weight": 2.2 },
+        { "name_contains": "城主指南2014", "weight": 2.1 },
+        { "name_contains": "怪物图鉴2014", "weight": 2.1 },
+        { "name_contains": "玩家手册2024", "weight": 1.5 },
+        { "name_contains": "城主指南2024", "weight": 1.4 },
+        { "name_contains": "怪物图鉴2024", "weight": 1.4 }
+      ]
+    },
+    {
+      "id": "core_only",
+      "label": "仅核心与扩展",
+      "desc": "屏蔽战役设定、模组与第三方杂项，专注纯规则速查",
+      "overrides": [
+        { "tier": "setting", "muted": true },
+        { "tier": "module", "muted": true },
+        { "tier": "thirdparty", "muted": true }
+      ]
+    }
+  ]
+}

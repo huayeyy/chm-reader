@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>__BOOK_TITLE__</title>
+<link rel="manifest" href="manifest.json">
+<script>
+(function(){
+  try {
+    var t = localStorage.getItem('chmreader.global.theme');
+    if (!t) {
+      t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+    }
+    document.documentElement.setAttribute('data-theme', t);
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="tb-left">
+      <button class="icon-btn" id="btnToggleNav" title="目录侧栏 (Ctrl+B)" aria-label="切换目录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </button>
+      <button class="brand-btn" id="btnHome" title="回到首页">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="brand-title" id="bookTitle">__BOOK_TITLE__</span>
+      </button>
+    </div>
+
+    <button class="search-trigger" id="btnOpenSearch" title="全局搜索 (Ctrl+K 或 /)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
+      <span class="st-text">搜索规则、法术、怪物、关键词…</span>
+      <span class="st-profile" id="activeProfilePill">默认</span>
+      <kbd>Ctrl+K</kbd>
+    </button>
+
+    <div class="tb-right">
+      <button class="pill-btn" id="btnOpenPriority" title="来源优先级设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span class="hide-sm">优先级</span>
+      </button>
+      <button class="icon-btn" id="btnBookmarks" title="收藏夹">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+      </button>
+      <button class="icon-btn hide-sm" id="btnToggleSplit" title="双栏分屏对照">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
+      </button>
+      <button class="icon-btn" id="btnToggleOutline" title="页内大纲">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+      </button>
+      <button class="icon-btn" id="btnSettings" title="外观与阅读设置">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.72 0-1.25.4-1.51 1z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="workspace" id="workspace">
+    <div class="drawer-backdrop" id="navBackdrop"></div>
+    <aside class="sidebar" id="sidebar">
+      <div class="side-controls">
+        <div class="toc-filter-box">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
+          <input id="tocFilterInput" type="search" placeholder="过滤目录标题… (@)">
+          <button class="mini-btn" id="btnTocExpand" title="展开/收起目录">⇅</button>
+        </div>
+        <div class="toc-stats" id="tocStats">正在加载目录…</div>
+      </div>
+      <div class="toc-scroll" id="tocContainer"></div>
+    </aside>
+
+    <div class="split-handle" id="splitHandle" title="拖动调整目录栏宽度；双击复位"></div>
+
+    <section class="reader-stage">
+      <div class="tabbar" id="tabBar"></div>
+      <div class="panes" id="panesContainer">
+        <article class="reader-pane active-pane" id="panePrimary" data-pane="primary">
+          <div class="pane-head" id="primaryHead"></div>
+          <div class="pane-scroll" id="primaryScroll">
+            <div class="doc-wrap">
+              <div class="doc-body" id="primaryBody">
+                <div class="loading-box">正在加载规则书…</div>
+              </div>
+            </div>
+          </div>
+        </article>
+        <article class="reader-pane split-pane" id="paneSecondary" data-pane="secondary" hidden>
+          <div class="pane-head" id="secondaryHead"></div>
+          <div class="pane-scroll" id="secondaryScroll">
+            <div class="doc-wrap">
+              <div class="doc-body" id="secondaryBody">
+                <div class="empty-split">
+                  <p>分屏对照区</p>
+                  <p class="muted">按住 <kbd>Shift</kbd> 点击目录或正文链接，或在搜索结果中点“分屏”即可在此打开第二页。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <aside class="outline-pane" id="outlinePane">
+      <div class="outline-head">
+        <span>本页大纲</span>
+        <button class="mini-btn" id="btnCloseOutline" title="关闭大纲">✕</button>
+      </div>
+      <div class="outline-list" id="outlineList"></div>
+    </aside>
+  </div>
+
+  <!-- Search Command Palette Modal -->
+  <div class="modal-backdrop" id="searchModal" hidden>
+    <div class="modal-dialog search-dialog" role="dialog" aria-label="全局检索">
+      <div class="search-input-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
+        <input id="searchInput" type="search" placeholder="输入关键词搜索（空格表 AND，如：免疫 心灵 / Blink / 圣武士）" autocomplete="off">
+        <button class="mini-btn" id="btnClearSearch" title="清空">✕</button>
+        <button class="mini-btn" id="btnCloseSearch" title="关闭 (Esc)">Esc</button>
+      </div>
+      <div class="search-toolbar">
+        <div class="scope-chips" id="scopeChips"></div>
+        <div class="search-meta" id="searchStatus">输入关键词即时检索词条与全文</div>
+      </div>
+      <div class="muted-banner" id="mutedBanner" hidden></div>
+      <div class="search-results" id="searchResults"></div>
+      <div class="search-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+        <span><kbd>Enter</kbd> 打开</span>
+        <span><kbd>Ctrl+Enter</kbd> 新标签</span>
+        <span><kbd>Shift+Enter</kbd> 分屏打开</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Source Priority Modal -->
+  <div class="modal-backdrop" id="priorityModal" hidden>
+    <div class="modal-dialog priority-dialog" role="dialog" aria-label="来源优先级配置">
+      <div class="modal-head">
+        <h3>数据索引优先级与分卷权重</h3>
+        <button class="mini-btn" id="btnClosePriority">✕</button>
+      </div>
+      <div class="priority-body">
+        <div class="profile-section">
+          <div class="sec-label">预设方案（切换即刻重排搜索结果）</div>
+          <div class="profile-pills" id="profilePills"></div>
+        </div>
+        <div class="priority-actions">
+          <span class="sec-label">按分卷微调权重（0 = 屏蔽，1.0 = 标准，2.2 = 最高）</span>
+          <button class="text-btn" id="btnResetPriority">重置当前预设</button>
+        </div>
+        <div class="source-list" id="sourcePriorityList"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bookmarks Modal -->
+  <div class="modal-backdrop" id="bookmarksModal" hidden>
+    <div class="modal-dialog side-dialog" role="dialog" aria-label="收藏夹">
+      <div class="modal-head">
+        <h3>常用规则收藏夹</h3>
+        <button class="mini-btn" id="btnCloseBookmarks">✕</button>
+      </div>
+      <div class="bookmarks-list" id="bookmarksList"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-backdrop" id="settingsModal" hidden>
+    <div class="modal-dialog small-dialog" role="dialog" aria-label="阅读设置">
+      <div class="modal-head">
+        <h3>阅读与外观设置</h3>
+        <button class="mini-btn" id="btnCloseSettings">✕</button>
+      </div>
+      <div class="settings-body">
+        <div class="setting-row">
+          <span>主题模式</span>
+          <div class="seg-group" id="themeGroup">
+            <button data-theme-val="light">浅色</button>
+            <button data-theme-val="paper">暖纸</button>
+            <button data-theme-val="dark">深色</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>正文字号 (<b id="fontSizeVal">16px</b>)</span>
+          <div class="seg-group">
+            <button id="btnFontDec">A-</button>
+            <button id="btnFontReset">默认</button>
+            <button id="btnFontInc">A+</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>行距 (<b id="lineHeightVal">1.72</b>)</span>
+          <div class="seg-group" id="lhGroup">
+            <button data-lh="1.55">紧凑</button>
+            <button data-lh="1.72">适中</button>
+            <button data-lh="1.92">舒展</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <span>版面宽度</span>
+          <div class="seg-group" id="widthGroup">
+            <button data-w="760">适中</button>
+            <button data-w="960">宽屏</button>
+            <button data-w="1400">铺满</button>
+          </div>
+        </div>
+        <div class="setting-row offline-row" id="offlineRow" hidden>
+          <div>
+            <div>离线 PWA 缓存</div>
+            <div class="muted" id="offlineStatus">仅在 HTTPS / localhost 可用</div>
+          </div>
+          <button class="primary-btn" id="btnPrecacheAll">缓存整本书</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hover Preview Card -->
+  <div class="hover-card" id="hoverCard" hidden></div>
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="app.js"></script>
+  <script src="data/meta.js"></script>
+</body>
+</html>
