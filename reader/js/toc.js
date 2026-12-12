@@ -81,15 +81,22 @@
     });
 
     if (node.pid >= 0 && !(node.flags & 3)) {
-      row.draggable = true;
-      row.addEventListener('dragstart', function (e) {
-        R.tabs.beginDrag(e, {
-          kind: 'toc',
-          pid: node.pid,
-          anchor: node.frag || '',
-          title: node.name
-        }, row);
-      });
+      var allowDrag = !(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+      if (allowDrag) {
+        row.draggable = true;
+        row.addEventListener('dragstart', function (e) {
+          if (global.innerWidth <= 860 || (global.matchMedia && global.matchMedia('(pointer: coarse)').matches)) {
+            e.preventDefault();
+            return;
+          }
+          R.tabs.beginDrag(e, {
+            kind: 'toc',
+            pid: node.pid,
+            anchor: node.frag || '',
+            title: node.name
+          }, row);
+        });
+      }
     }
 
     row.addEventListener('click', function (e) {
