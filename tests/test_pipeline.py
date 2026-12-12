@@ -103,6 +103,28 @@ class TestPipeline(unittest.TestCase):
         with zipfile.ZipFile(stats["zipPath"], "r") as zf:
             self.assertTrue(any(n.endswith("index.html") for n in zf.namelist()))
 
+        # Verify refactored JS modules bundled in app.js & new Direction B HTML shell
+        with open(os.path.join(self.out, "app.js"), "r", encoding="utf-8") as f:
+            app_js = f.read()
+        for mod in ("tabs.js", "search-ui.js", "ui.js", "main.js"):
+            self.assertIn(f"/* === {mod} === */", app_js)
+
+        with open(os.path.join(self.out, "index.html"), "r", encoding="utf-8") as f:
+            idx_html = f.read()
+        for elem_id in ("searchModeChip", "aaPopover", "bookmarksDrawer", "mobileDock"):
+            self.assertIn(elem_id, idx_html)
+
+    def test_gui_module_and_bat_launcher(self):
+        import builder.gui as gui_mod
+        self.assertTrue(callable(gui_mod.run_gui))
+        bat_path = os.path.join(ROOT, "CHM打包工具.bat")
+        self.assertTrue(os.path.isfile(bat_path))
+        with open(bat_path, "rb") as f:
+            bat_bytes = f.read()
+        bat_bytes.decode("ascii")
+        self.assertIn(b"\r\n", bat_bytes)
+        self.assertIn(b"build.py", bat_bytes)
+
 
 if __name__ == "__main__":
     unittest.main()

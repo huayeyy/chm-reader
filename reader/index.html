@@ -21,204 +21,261 @@
 <body>
   <header class="topbar">
     <div class="tb-left">
-      <button class="icon-btn" id="btnToggleNav" title="目录侧栏 (Ctrl+B)" aria-label="切换目录">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      <button class="icon-btn hide-sm" id="btnToggleNav" title="目录侧栏 (Ctrl+B)" aria-label="切换目录">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>
       </button>
       <button class="brand-btn" id="btnHome" title="回到首页">
-        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span class="brand-dot"></span>
         <span class="brand-title" id="bookTitle">__BOOK_TITLE__</span>
       </button>
+      <div class="history-nav">
+        <button class="icon-btn" id="btnHistBack" title="后退" disabled>‹</button>
+        <button class="icon-btn" id="btnHistFwd" title="前进" disabled>›</button>
+      </div>
     </div>
 
-    <div class="search-wrap" id="searchWrap">
-      <div class="search-box" id="searchBox">
+    <div class="search-trigger-wrap" id="searchWrap">
+      <div class="search-pill" id="searchPill">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
-        <input id="searchInput" type="search" placeholder="搜索规则、法术、怪物、关键词…" autocomplete="off">
-        <button class="mini-btn" id="btnClearSearch" title="清空" hidden>✕</button>
-        <span class="st-profile" id="activeProfilePill" title="点击配置来源优先级">默认</span>
+        <span class="search-mode-chip" id="searchModeChip" hidden>
+          <span>目录</span>
+          <button type="button" id="btnClearModeChip" title="退出目录检索模式">×</button>
+        </span>
+        <input id="searchInput" type="search" placeholder="搜索规则、词条、全文… 输入 @ 搜目录" autocomplete="off">
+        <button class="mini-icon" id="btnClearSearch" title="清空" hidden>✕</button>
+        <button class="profile-micro" id="activeProfileMicro" title="点击调节来源优先级">默认</button>
         <kbd class="hide-sm">/</kbd>
-      </div>
-      <div class="search-popover" id="searchPopover" hidden role="dialog" aria-label="全局检索">
-        <div class="search-toolbar">
-          <div class="scope-chips" id="scopeChips"></div>
-          <div class="search-meta" id="searchStatus">输入关键词即时检索</div>
-        </div>
-        <div class="muted-banner" id="mutedBanner" hidden></div>
-        <div class="search-results" id="searchResults"></div>
-        <div class="search-footer">
-          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-          <span><kbd>Enter</kbd> 打开</span>
-          <span><kbd>Ctrl+Enter</kbd> 新标签</span>
-          <span><kbd>Shift+Enter</kbd> 或拖到右侧分屏</span>
-        </div>
       </div>
     </div>
 
     <div class="tb-right">
-      <button class="pill-btn" id="btnOpenPriority" title="来源优先级设置">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
-        <span class="hide-sm">优先级</span>
-      </button>
       <button class="icon-btn" id="btnBookmarks" title="收藏夹">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+        <span class="badge-count" id="bmCountBadge" hidden>0</span>
       </button>
       <button class="icon-btn hide-sm" id="btnToggleSplit" title="双栏分屏对照">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/></svg>
       </button>
-      <button class="icon-btn" id="btnToggleOutline" title="页内大纲">
+      <button class="icon-btn hide-sm" id="btnToggleOutline" title="本页大纲">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
       </button>
-      <button class="icon-btn" id="btnSettings" title="外观与阅读设置">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.79 1 1.51 1H21a2 2 0 0 1 0 4h-.09c-.72 0-1.25.4-1.51 1z"/></svg>
+      <button class="icon-btn aa-btn" id="btnAppearance" title="外观与阅读设置">Aa</button>
+      <button class="icon-btn hide-sm" id="btnZen" title="专注模式 (Z)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
       </button>
     </div>
   </header>
 
+  <button class="zen-exit-pill" id="btnExitZen">退出专注模式 (Esc)</button>
+
   <div class="workspace" id="workspace">
-    <div class="drawer-backdrop" id="navBackdrop"></div>
     <aside class="sidebar" id="sidebar">
-      <div class="side-controls">
-        <div class="toc-filter-box">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
-          <input id="tocFilterInput" type="search" placeholder="过滤目录标题… (@)">
-          <button class="mini-btn" id="btnTocExpand" title="展开/收起目录">⇅</button>
+      <div class="sheet-grip mobile-only"></div>
+      <div class="side-header">
+        <div class="side-title">
+          <span>目录</span>
+          <span class="side-count" id="tocStats">加载中…</span>
         </div>
-        <div class="toc-stats" id="tocStats">正在加载目录…</div>
+        <div class="side-actions">
+          <button class="mini-icon" id="btnTocLocate" title="定位当前阅读页">◎</button>
+          <button class="mini-icon" id="btnTocExpandAll" title="展开/收起目录">⇅</button>
+          <button class="mini-icon mobile-only" id="btnCloseMobileToc" title="关闭目录">✕</button>
+        </div>
+      </div>
+      <div class="toc-active-filter" id="tocActiveFilter" hidden>
+        <span id="tocFilterLabel">筛选：</span>
+        <button class="mini-icon" id="btnClearTocFilter" title="清除目录筛选">✕</button>
       </div>
       <div class="toc-scroll" id="tocContainer"></div>
     </aside>
 
-    <div class="split-handle" id="splitHandle" title="拖动调整目录栏宽度；双击复位"></div>
+    <div class="sidebar-resizer" id="splitHandle" title="拖动调整目录栏宽度；双击复位"></div>
 
-    <section class="reader-stage">
+    <main class="stage" id="stage">
       <div class="panes" id="panesContainer">
-        <article class="reader-pane active-pane" id="panePrimary" data-pane="primary">
-          <div class="tabbar" id="primaryTabs" data-pane="primary"></div>
+        <section class="reader-pane active-pane" id="panePrimary" data-pane="primary">
+          <div class="tabbar collapsed" id="primaryTabs" data-pane="primary"></div>
           <div class="pane-head" id="primaryHead"></div>
           <div class="pane-scroll" id="primaryScroll">
-            <div class="doc-wrap">
+            <article class="doc-sheet">
               <div class="doc-body" id="primaryBody">
                 <div class="loading-box">正在加载规则书…</div>
               </div>
-            </div>
+            </article>
           </div>
-        </article>
-        <div class="pane-divider" id="paneDivider" title="拖动调整左右分屏比例；双击复位" hidden></div>
-        <article class="reader-pane split-pane" id="paneSecondary" data-pane="secondary" hidden>
+        </section>
+
+        <div class="pane-divider" id="paneDivider" hidden title="拖动调整左右分屏比例；双击复位"></div>
+
+        <section class="reader-pane split-pane" id="paneSecondary" data-pane="secondary" hidden>
           <div class="tabbar" id="secondaryTabs" data-pane="secondary"></div>
           <div class="pane-head" id="secondaryHead"></div>
           <div class="pane-scroll" id="secondaryScroll">
-            <div class="doc-wrap">
+            <article class="doc-sheet">
               <div class="doc-body" id="secondaryBody">
-                <div class="empty-split">
-                  <p>分屏对照区</p>
-                  <p class="muted">可将左侧目录、标签页或搜索结果直接拖到右侧分屏对比。</p>
-                </div>
+                <div class="loading-box">分屏对照区</div>
               </div>
-            </div>
+            </article>
           </div>
-        </article>
+        </section>
+
         <div class="drop-overlay" id="dropOverlay" hidden>
-          <div class="drop-zone drop-left" data-zone="left"><span>在当前栏打开</span></div>
-          <div class="drop-zone drop-right" data-zone="right"><span>松开以在右侧分屏对比</span></div>
+          <div class="drop-zone drop-left" data-zone="left">
+            <span>在左侧当前栏打开</span>
+            <small>替换或新增标签页</small>
+          </div>
+          <div class="drop-zone drop-right" data-zone="right">
+            <span>在右侧分屏对照</span>
+            <small>松开即展开双栏对比</small>
+          </div>
         </div>
       </div>
-    </section>
+    </main>
 
-    <aside class="outline-pane" id="outlinePane">
-      <div class="outline-head">
+    <aside class="outline-rail" id="outlinePane">
+      <div class="outline-caption">
         <span>本页大纲</span>
-        <button class="mini-btn" id="btnCloseOutline" title="关闭大纲">✕</button>
+        <span class="outline-pane-pill" id="outlinePaneTag">主栏</span>
       </div>
-      <div class="outline-list" id="outlineList"></div>
+      <div id="outlineList"></div>
     </aside>
   </div>
 
-  <!-- Source Priority Modal -->
-  <div class="modal-backdrop" id="priorityModal" hidden>
-    <div class="modal-dialog priority-dialog" role="dialog" aria-label="来源优先级配置">
-      <div class="modal-head">
-        <h3>数据索引优先级与分卷权重</h3>
-        <button class="mini-btn" id="btnClosePriority">✕</button>
-      </div>
-      <div class="priority-body">
-        <div class="profile-section">
-          <div class="sec-label">预设方案（切换即刻重排搜索结果）</div>
-          <div class="profile-pills" id="profilePills"></div>
+  <!-- Unified Spotlight Search Popover -->
+  <div class="spotlight-popover" id="searchPopover" hidden role="dialog" aria-label="全局检索">
+    <div class="spot-controls">
+      <div class="spot-zone">
+        <span class="zone-label">范围</span>
+        <div class="seg-pill" id="scopeSeg">
+          <button data-scope="all" class="active">全部</button>
+          <button data-scope="core">仅核心</button>
+          <button data-scope="rules">核心+扩展</button>
+          <button data-scope="toc">仅目录 (@)</button>
         </div>
-        <div class="priority-actions">
-          <span class="sec-label">按分卷微调权重（0 = 屏蔽，1.0 = 标准，2.2 = 最高）</span>
-          <button class="text-btn" id="btnResetPriority">重置当前预设</button>
-        </div>
-        <div class="source-list" id="sourcePriorityList"></div>
       </div>
+      <div class="spot-zone" id="spotSortZone">
+        <span class="zone-label">排序方案</span>
+        <div id="profileChips" style="display:inline-flex;gap:5px;flex-wrap:wrap;"></div>
+        <button class="soft-btn" id="btnToggleTune">微调权重 ▾</button>
+      </div>
+    </div>
+
+    <div class="spot-tune-panel" id="spotTunePanel" hidden>
+      <div class="tune-head">
+        <span>按分卷调节检索权重（0 = 屏蔽，1.0 = 标准，2.2 = 最高）</span>
+        <button class="soft-btn" id="btnResetPriority">重置预设</button>
+      </div>
+      <div id="sourcePriorityList"></div>
+    </div>
+
+    <div class="spot-status">
+      <span id="searchStatus">输入关键词即时检索，输入 @ 切目录搜索</span>
+      <span style="display:inline-flex;align-items:center;gap:8px;">
+        <button class="soft-btn" id="btnApplyTocFilter" hidden>应用到左栏目录 ↵</button>
+      </span>
+    </div>
+
+    <div class="muted-banner" id="mutedBanner" hidden></div>
+    <div class="search-results spot-results" id="searchResults"></div>
+
+    <div class="spot-footer">
+      <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+      <span><kbd>Enter</kbd> 打开</span>
+      <span><kbd>Ctrl+点击</kbd>/<kbd>Ctrl+Enter</kbd> 连开新标签</span>
+      <span><kbd>Shift+Enter</kbd> 或拖到右侧分屏</span>
     </div>
   </div>
 
-  <!-- Bookmarks Modal -->
-  <div class="modal-backdrop" id="bookmarksModal" hidden>
-    <div class="modal-dialog side-dialog" role="dialog" aria-label="收藏夹">
-      <div class="modal-head">
-        <h3>常用规则收藏夹</h3>
-        <button class="mini-btn" id="btnCloseBookmarks">✕</button>
+  <!-- No-Backdrop Aa Appearance Popover -->
+  <div class="aa-popover" id="aaPopover" hidden>
+    <div class="pop-head">
+      <h4>阅读外观设置</h4>
+      <button class="mini-icon" id="btnCloseAa">✕</button>
+    </div>
+    <div class="aa-row">
+      <span>纸面主题</span>
+      <div class="theme-swatches" id="themeGroup">
+        <button class="swatch-btn" data-theme-val="light" style="background:#FFFFFF;color:#1C1917;">
+          <span class="sw-dot" style="background:#FAF9F6;"></span>浅色
+        </button>
+        <button class="swatch-btn" data-theme-val="paper" style="background:#FAF5EA;color:#2B231A;">
+          <span class="sw-dot" style="background:#EDE2CE;"></span>暖纸
+        </button>
+        <button class="swatch-btn" data-theme-val="dark" style="background:#191815;color:#E7E2D8;">
+          <span class="sw-dot" style="background:#121110;"></span>深色
+        </button>
       </div>
-      <div class="bookmarks-list" id="bookmarksList"></div>
+    </div>
+    <div class="aa-row">
+      <span>字体风格</span>
+      <div class="aa-seg" id="fontFamGroup">
+        <button data-ff="sans">无衬线</button>
+        <button data-ff="serif">典籍衬线</button>
+      </div>
+    </div>
+    <div class="aa-row">
+      <span>正文字号 (<b id="fontSizeVal">16px</b>)</span>
+      <div class="aa-seg">
+        <button id="btnFontDec">A-</button>
+        <button id="btnFontReset">默认</button>
+        <button id="btnFontInc">A+</button>
+      </div>
+    </div>
+    <div class="aa-row">
+      <span>行距 (<b id="lineHeightVal">1.75</b>)</span>
+      <div class="aa-seg" id="lhGroup">
+        <button data-lh="1.55">紧凑</button>
+        <button data-lh="1.75">舒适</button>
+        <button data-lh="1.95">舒展</button>
+      </div>
+    </div>
+    <div class="aa-row">
+      <span>版面宽度</span>
+      <div class="aa-seg" id="widthGroup">
+        <button data-w="680">窄栏</button>
+        <button data-w="780">适中</button>
+        <button data-w="980">宽幅</button>
+      </div>
+    </div>
+    <div class="aa-row" id="offlineRow" hidden>
+      <div>
+        <div>离线 PWA 缓存</div>
+        <div class="muted" id="offlineStatus">仅 HTTPS / localhost 可用</div>
+      </div>
+      <button class="primary-btn" id="btnPrecacheAll">缓存整本书</button>
     </div>
   </div>
 
-  <!-- Settings Modal -->
-  <div class="modal-backdrop" id="settingsModal" hidden>
-    <div class="modal-dialog small-dialog" role="dialog" aria-label="阅读设置">
-      <div class="modal-head">
-        <h3>阅读与外观设置</h3>
-        <button class="mini-btn" id="btnCloseSettings">✕</button>
-      </div>
-      <div class="settings-body">
-        <div class="setting-row">
-          <span>主题模式</span>
-          <div class="seg-group" id="themeGroup">
-            <button data-theme-val="light">浅色</button>
-            <button data-theme-val="paper">暖纸</button>
-            <button data-theme-val="dark">深色</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span>正文字号 (<b id="fontSizeVal">16px</b>)</span>
-          <div class="seg-group">
-            <button id="btnFontDec">A-</button>
-            <button id="btnFontReset">默认</button>
-            <button id="btnFontInc">A+</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span>行距 (<b id="lineHeightVal">1.72</b>)</span>
-          <div class="seg-group" id="lhGroup">
-            <button data-lh="1.55">紧凑</button>
-            <button data-lh="1.72">适中</button>
-            <button data-lh="1.92">舒展</button>
-          </div>
-        </div>
-        <div class="setting-row">
-          <span>版面宽度</span>
-          <div class="seg-group" id="widthGroup">
-            <button data-w="760">适中</button>
-            <button data-w="960">宽屏</button>
-            <button data-w="1400">铺满</button>
-          </div>
-        </div>
-        <div class="setting-row offline-row" id="offlineRow" hidden>
-          <div>
-            <div>离线 PWA 缓存</div>
-            <div class="muted" id="offlineStatus">仅在 HTTPS / localhost 可用</div>
-          </div>
-          <button class="primary-btn" id="btnPrecacheAll">缓存整本书</button>
-        </div>
-      </div>
+  <!-- Right Bookmarks Drawer -->
+  <aside class="bookmarks-drawer" id="bookmarksDrawer" hidden>
+    <div class="pop-head">
+      <h4>常用规则收藏夹</h4>
+      <button class="mini-icon" id="btnCloseBookmarks">✕</button>
     </div>
-  </div>
+    <div class="muted">点击即打开，或拖到右侧分屏对照</div>
+    <div class="bm-list" id="bookmarksList"></div>
+  </aside>
 
   <!-- Hover Preview Card -->
   <div class="hover-card" id="hoverCard" hidden></div>
+
+  <!-- Mobile Dock & Bottom Sheet -->
+  <div class="sheet-backdrop" id="sheetBackdrop"></div>
+  <nav class="mobile-dock" id="mobileDock">
+    <button class="dock-btn" data-dock="toc">目录</button>
+    <button class="dock-btn" data-dock="outline">大纲</button>
+    <button class="dock-btn" data-dock="bookmarks">收藏</button>
+    <button class="dock-btn" data-dock="tabs">标签 (<span id="mobileTabCount">1</span>)</button>
+  </nav>
+  <div class="mobile-sheet" id="mobileSheet">
+    <div class="sheet-grip"></div>
+    <div class="pop-head">
+      <h4 id="mobileSheetTitle">面板</h4>
+      <button class="mini-icon" id="btnCloseSheet">✕</button>
+    </div>
+    <div id="mobileSheetBody" style="overflow:auto;flex:1;"></div>
+  </div>
+
   <div class="toast" id="toast" hidden></div>
 
   <script src="app.js"></script>

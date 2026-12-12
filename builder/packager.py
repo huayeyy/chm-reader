@@ -16,6 +16,8 @@ JS_ORDER = [
     "search.js",
     "toc.js",
     "renderer.js",
+    "tabs.js",
+    "search-ui.js",
     "ui.js",
     "main.js",
 ]
@@ -55,8 +57,8 @@ def _read_concat(directory: str, ordered_names: list[str]) -> str:
 
 def _write_sw(out_dir: str, book_title: str):
     sw = """/* chm-reader Service Worker: offline precache + cache-first */
-var CACHE_SHELL = 'chm-reader-shell-v1';
-var CACHE_DATA = 'chm-reader-data-v1';
+var CACHE_SHELL = 'chm-reader-shell-v2';
+var CACHE_DATA = 'chm-reader-data-v2';
 
 self.addEventListener('install', function (e) {
   e.waitUntil(
@@ -107,8 +109,8 @@ self.addEventListener('fetch', function (e) {
         "short_name": book_title[:16],
         "start_url": "./index.html",
         "display": "standalone",
-        "background_color": "#f7f5f0",
-        "theme_color": "#b4233b",
+        "background_color": "#FAF9F6",
+        "theme_color": "#A62639",
     }
     with open(os.path.join(out_dir, "manifest.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(manifest, f, ensure_ascii=False, indent=2)

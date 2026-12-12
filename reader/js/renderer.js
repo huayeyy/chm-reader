@@ -11,6 +11,7 @@
   var _hoverTimer = null;
   var _hideHoverTimer = null;
   var _outlineLinks = [];
+  var _outlinePane = 'primary';
 
   function getPaneEls(paneName) {
     var isSec = paneName === 'secondary';
@@ -81,36 +82,49 @@
     els.head.innerHTML =
       '<div class="pane-crumb">' +
         (srcName ? '<span class="src-badge" data-tier="' + R.escHtml(srcTier) + '">' + R.escHtml(srcName) + '</span>' : '') +
-        '<span class="crumb-text" title="' + R.escHtml(page.group + ' / ' + page.title) + '">' +
+        '<span class="crumb-path" title="' + R.escHtml(page.group + ' / ' + page.title) + '">' +
           R.escHtml(page.group) + ' / <b>' + R.escHtml(page.title) + '</b>' +
         '</span>' +
       '</div>' +
-      '<div class="pane-actions">' +
-        '<button class="mini-btn btn-star" title="' + (starred ? '取消收藏' : '收藏此页') + '">' +
-          (starred ? '★' : '☆') +
+      '<div class="pane-tools">' +
+        '<button class="soft-btn btn-star' + (starred ? ' starred' : '') + '" title="' + (starred ? '取消收藏' : '收藏此页') + '">' +
+          (starred ? '★ 已收藏' : '☆ 收藏') +
         '</button>' +
-        (paneName === 'secondary'
-          ? '<button class="mini-btn btn-close-split" title="关闭分屏">✕</button>'
-          : '') +
+        (paneName === 'primary'
+          ? '<button class="soft-btn hide-sm btn-split-this" title="在右侧分屏对照当前页">⊞ 对照</button>'
+          : '<button class="soft-btn btn-close-split" title="关闭右侧分屏">✕ 关闭分屏</button>') +
       '</div>';
 
     var starBtn = els.head.querySelector('.btn-star');
     if (starBtn) {
       starBtn.addEventListener('click', function () {
         var nowStarred = R.state.toggleBookmark(pid, anchor, page.title, srcName);
-        starBtn.textContent = nowStarred ? '★' : '☆';
+        starBtn.classList.toggle('starred', nowStarred);
+        starBtn.textContent = nowStarred ? '★ 已收藏' : '☆ 收藏';
+        if (R.ui && R.ui.syncBookmarksBadge) R.ui.syncBookmarksBadge();
         R.showToast(nowStarred ? '已加入收藏夹' : '已移出收藏夹');
+      });
+    }
+    var splitBtn = els.head.querySelector('.btn-split-this');
+    if (splitBtn) {
+      splitBtn.addEventListener('click', function () {
+        R.tabs.navigate(pid, anchor || '', { split: true, pin: true });
       });
     }
     var closeBtn = els.head.querySelector('.btn-close-split');
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
-        R.ui.closeGroup('secondary');
+        R.tabs.closeGroup('secondary');
       });
     }
   }
 
-  var _outlinePane = 'primary';
+  Rn.refreshHeads = function () {
+    ['primary', 'secondary'].forEach(function (pn) {
+      var st = _paneState[pn];
+      if (st && st.pid !== null) renderPaneHead(pn, st.pid, st.anchor);
+    });
+  };
 
   function buildOutline(bodyEl, scrollEl) {
     var listEl = document.getElementById('outlineList');
@@ -132,7 +146,7 @@
       if (!h.id) h.id = 'out-' + i;
       var lvl = Number(h.tagName.slice(1)) || 3;
       var item = document.createElement('a');
-      item.className = 'outline-item lvl-' + lvl;
+      item.className = 'outline-item lvl-' + lvl + (i === 0 ? ' active' : '');
       item.textContent = txt;
       item.title = txt;
       item.setAttribute('data-target', h.id);
@@ -141,21 +155,36 @@
           e.preventDefault();
           scrollToElement(scrollEl, targetEl);
           setActiveOutline(linkEl);
-          if (global.innerWidth <= 860) R.ui.closeMobileOutline();
         });
       })(h, item);
       frag.appendChild(item);
-      _outlineLinks.push({ el: h, link: item });
+      _outlineLinks.push({ el: h, link: item, text: txt, lvl: lvl });
     }
     listEl.appendChild(frag);
   }
 
   Rn.syncOutline = function (paneName) {
     _outlinePane = paneName || 'primary';
+    var tagEl = document.getElementById('outlinePaneTag');
+    if (tagEl) tagEl.textContent = _outlinePane === 'secondary' ? '右栏' : '主栏';
     var els = getPaneEls(_outlinePane);
     if (els.body && els.scroll) {
       buildOutline(els.body, els.scroll);
     }
+  };
+
+  Rn.getOutlineItems = function () {
+    var scrollEl = getPaneEls(_outlinePane).scroll;
+    return _outlineLinks.map(function (it) {
+      return {
+        text: it.text,
+        lvl: it.lvl,
+        jump: function () {
+          scrollToElement(scrollEl, it.el);
+          setActiveOutline(it.link);
+        }
+      };
+    });
   };
 
   function setActiveOutline(activeLink) {
@@ -166,7 +195,7 @@
 
   function scrollToElement(scrollEl, target, instant) {
     if (!target || !scrollEl) return;
-    var top = target.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop - 14;
+    var top = target.getBoundingClientRect().top - scrollEl.getBoundingClientRect().top + scrollEl.scrollTop - 16;
     scrollEl.scrollTo({ top: Math.max(0, top), behavior: instant ? 'auto' : 'smooth' });
     target.classList.remove('sec-flash');
     void target.offsetWidth;
@@ -184,6 +213,7 @@
     if (!card) return;
     var page = R.getPageInfo(targetPid);
     if (!page) return;
+    var src = R.getSourceInfo(page.sourceId);
 
     R.loader.loadPage(targetPid).then(function (html) {
       var tmp = document.createElement('div');
@@ -196,7 +226,7 @@
           title = (ancEl.textContent || '').trim() || title;
           var parts = [];
           var cur = ancEl.nextElementSibling;
-          while (cur && !/^H[1-6]$/.test(cur.tagName) && parts.join(' ').length < 280) {
+          while (cur && !/^H[1-6]$/.test(cur.tagName) && parts.join(' ').length < 260) {
             parts.push(cur.textContent || '');
             cur = cur.nextElementSibling;
           }
@@ -204,18 +234,40 @@
         }
       }
       if (!snippet) snippet = (tmp.textContent || '').replace(/\s+/g, ' ').trim();
-      if (snippet.length > 260) snippet = snippet.slice(0, 260) + '…';
+      if (snippet.length > 220) snippet = snippet.slice(0, 220) + '…';
 
+      var starred = R.state.isBookmarked(targetPid, anchor || '');
       card.innerHTML =
-        '<div class="hover-card-title">' + R.escHtml(title) + '</div>' +
-        '<div>' + R.escHtml(snippet) + '</div>';
+        '<div class="hover-title">' + R.escHtml(title) + '</div>' +
+        '<div class="hover-snip">' + R.escHtml(snippet) + '</div>' +
+        '<div class="hover-actions">' +
+          '<button type="button" id="hvSplit">⊞ 右侧对照</button>' +
+          '<button type="button" id="hvTab">↗ 新标签</button>' +
+          '<button type="button" id="hvStar">' + (starred ? '★ 已收藏' : '☆ 收藏') + '</button>' +
+        '</div>';
+
       var rect = linkEl.getBoundingClientRect();
-      var left = Math.min(global.innerWidth - 440, Math.max(12, rect.left));
+      var left = Math.min(global.innerWidth - 416, Math.max(12, rect.left));
       var top = rect.bottom + 8;
-      if (top + 220 > global.innerHeight) top = Math.max(12, rect.top - 220);
+      if (top + 220 > global.innerHeight) top = Math.max(12, rect.top - 210);
       card.style.left = left + 'px';
       card.style.top = top + 'px';
       card.hidden = false;
+
+      document.getElementById('hvSplit').onclick = function () {
+        hideHoverCard();
+        R.tabs.navigate(targetPid, anchor || '', { split: true, pin: true });
+      };
+      document.getElementById('hvTab').onclick = function () {
+        hideHoverCard();
+        R.tabs.navigate(targetPid, anchor || '', { newTab: true, pin: true });
+      };
+      document.getElementById('hvStar').onclick = function () {
+        R.state.toggleBookmark(targetPid, anchor || '', title, src ? src.name : '');
+        if (R.ui && R.ui.syncBookmarksBadge) R.ui.syncBookmarksBadge();
+        Rn.refreshHeads();
+        showHoverCard(linkEl, targetPid, anchor);
+      };
     }).catch(function () {});
   }
 
@@ -228,7 +280,7 @@
         hideHoverCard();
         var pid = Number(a.getAttribute('data-pid'));
         var anc = a.getAttribute('data-anc') || '';
-        R.ui.navigate(pid, anc, {
+        R.tabs.navigate(pid, anc, {
           pane: paneName,
           newTab: e.ctrlKey || e.metaKey,
           split: e.shiftKey
@@ -250,7 +302,7 @@
       var anc = a.getAttribute('data-anc') || '';
       _hoverTimer = setTimeout(function () {
         showHoverCard(a, pid, anc);
-      }, 280);
+      }, 260);
     });
 
     bodyEl.addEventListener('mouseout', function (e) {
@@ -277,7 +329,7 @@
       var scrollEl = getPaneEls(pn).scroll;
       scrollEl.addEventListener('scroll', function () {
         if (_outlinePane !== pn || !_outlineLinks.length) return;
-        var scrollTop = scrollEl.getBoundingClientRect().top + 36;
+        var scrollTop = scrollEl.getBoundingClientRect().top + 44;
         var best = _outlineLinks[0];
         for (var i = 0; i < _outlineLinks.length; i++) {
           if (_outlineLinks[i].el.getBoundingClientRect().top <= scrollTop) best = _outlineLinks[i];
@@ -302,7 +354,6 @@
     renderPaneHead(paneName, pid, anchor || '');
 
     return R.loader.loadPage(pid).then(function (html) {
-      // Guard against stale async resolution
       if (_paneState[paneName].pid !== pid) return;
       els.body.innerHTML = html || '<p class="muted">（空白页面）</p>';
 
@@ -310,7 +361,7 @@
         highlightTermsInContainer(els.body, opts.highlightTerms);
       }
 
-      if (paneName === R.ui.getActivePane()) {
+      if (paneName === R.tabs.getActivePane()) {
         Rn.syncOutline(paneName);
       }
 

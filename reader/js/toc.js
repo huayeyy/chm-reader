@@ -15,7 +15,7 @@
     var out = [];
     for (var i = 0; i < rawList.length; i++) {
       var r = rawList[i];
-      _totalCount++;
+      if (!(r[3] & 4)) _totalCount++;
       var node = {
         name: r[0] || '',
         pid: r[1],
@@ -68,8 +68,7 @@
     var label = document.createElement('span');
     label.className = 'toc-label';
     label.textContent = node.name;
-    if (node.flags & 1) row.title = node.name + '（原 CHM 中缺失此页面）';
-    else row.title = node.name;
+    row.title = (node.flags & 1) ? (node.name + '（原 CHM 中缺失此页面）') : node.name;
 
     row.appendChild(arrow);
     row.appendChild(label);
@@ -81,10 +80,10 @@
       toggleExpand(node, filterActive);
     });
 
-    if (!hasKids && node.pid >= 0 && !(node.flags & 3)) {
+    if (node.pid >= 0 && !(node.flags & 3)) {
       row.draggable = true;
       row.addEventListener('dragstart', function (e) {
-        R.ui.beginDrag(e, {
+        R.tabs.beginDrag(e, {
           kind: 'toc',
           pid: node.pid,
           anchor: node.frag || '',
@@ -100,27 +99,27 @@
         return;
       }
       if (node.pid >= 0) {
-        R.ui.navigate(node.pid, node.frag, {
+        R.tabs.navigate(node.pid, node.frag, {
           preview: !(e.ctrlKey || e.metaKey),
           newTab: e.ctrlKey || e.metaKey,
           split: e.shiftKey
         });
         T.setActiveNode(node);
-        if (global.innerWidth <= 860) R.ui.closeMobileNav();
+        if (global.innerWidth <= 860 && R.ui && R.ui.closeMobileDrawers) R.ui.closeMobileDrawers();
       } else if (hasKids) {
         toggleExpand(node, filterActive);
       }
     });
 
     row.addEventListener('dblclick', function (e) {
-      if (hasKids) {
+      if (hasKids && node.pid < 0) {
         e.preventDefault();
         toggleExpand(node, filterActive);
         return;
       }
       if (node.pid >= 0 && !(node.flags & 3)) {
         e.preventDefault();
-        R.ui.navigate(node.pid, node.frag, { newTab: true, pin: true });
+        R.tabs.navigate(node.pid, node.frag, { newTab: true, pin: true });
         T.setActiveNode(node);
       }
     });
@@ -171,22 +170,33 @@
     _container.appendChild(frag);
   }
 
+  function updateTocHeader(matchCount) {
+    var stats = document.getElementById('tocStats');
+    var af = document.getElementById('tocActiveFilter');
+    var lbl = document.getElementById('tocFilterLabel');
+    if (_filterTerm) {
+      if (stats) stats.textContent = '筛选 ' + matchCount + ' 条';
+      if (af) af.hidden = false;
+      if (lbl) lbl.textContent = '筛选：' + _filterTerm;
+    } else {
+      if (stats) stats.textContent = _totalCount + ' 条';
+      if (af) af.hidden = true;
+    }
+  }
+
   T.init = function (meta, container) {
     _container = container;
     _roots = buildModel(meta.toc || [], null);
-    var stats = document.getElementById('tocStats');
-    if (stats) {
-      stats.textContent = '共 ' + _totalCount + ' 条目录 · ' + (meta.pages ? meta.pages.length : 0) + ' 页';
-    }
+    updateTocHeader(0);
     renderTree(false);
   };
 
   T.filter = function (term) {
-    _filterTerm = (term || '').trim().toLowerCase();
-    if (!_filterTerm) {
+    _filterTerm = (term || '').trim();
+    var q = _filterTerm.toLowerCase();
+    if (!q) {
       renderTree(false);
-      var stats = document.getElementById('tocStats');
-      if (stats) stats.textContent = '共 ' + _totalCount + ' 条目录 · ' + (R.meta.pages ? R.meta.pages.length : 0) + ' 页';
+      updateTocHeader(0);
       return;
     }
 
@@ -196,7 +206,7 @@
         node._vis = false;
         return false;
       }
-      var selfMatch = node.name.toLowerCase().indexOf(_filterTerm) >= 0;
+      var selfMatch = node.name.toLowerCase().indexOf(q) >= 0;
       if (selfMatch) matchCount++;
       var childMatch = false;
       for (var i = 0; i < node.children.length; i++) {
@@ -212,8 +222,56 @@
 
     for (var j = 0; j < _roots.length; j++) walk(_roots[j]);
     renderTree(true);
-    var statsEl = document.getElementById('tocStats');
-    if (statsEl) statsEl.textContent = '目录匹配 ' + matchCount + ' 条';
+    updateTocHeader(matchCount);
+  };
+
+  T.clearFilter = function () {
+    if (_filterTerm) T.filter('');
+  };
+
+  T.getFilter = function () {
+    return _filterTerm;
+  };
+
+  T.searchNodes = function (query, limit) {
+    var maxItems = limit || 60;
+    var q = (query || '').trim().toLowerCase();
+    var terms = q ? q.split(/\s+/).filter(Boolean) : [];
+    var out = [];
+
+    function walk(list, trail) {
+      for (var i = 0; i < list.length; i++) {
+        if (out.length >= maxItems) return;
+        var n = list[i];
+        if (n.flags & 4) continue;
+        var nextTrail = trail.concat([n.name]);
+        if (n.pid >= 0 && !(n.flags & 3)) {
+          var pathStr = trail.length ? trail.join(' / ') : '顶层目录';
+          var matched = true;
+          if (terms.length) {
+            var hay = (n.name + ' ' + pathStr).toLowerCase();
+            for (var t = 0; t < terms.length; t++) {
+              if (hay.indexOf(terms[t]) < 0) { matched = false; break; }
+            }
+          }
+          if (matched) {
+            out.push({
+              pid: n.pid,
+              frag: n.frag || '',
+              name: n.name,
+              path: pathStr,
+              flags: n.flags
+            });
+          }
+        }
+        if (n.children && n.children.length) {
+          walk(n.children, nextTrail);
+        }
+      }
+    }
+
+    walk(_roots, []);
+    return out;
   };
 
   T.toggleExpandTop = function () {
@@ -234,7 +292,7 @@
     if (node && node.domRow) node.domRow.classList.add('active');
   };
 
-  T.revealPage = function (pid) {
+  T.revealPage = function (pid, smooth) {
     var node = _pidToNode[pid];
     if (!node) return;
     var chain = [];
@@ -253,7 +311,12 @@
     }
     T.setActiveNode(node);
     if (node.domRow && node.domRow.scrollIntoView) {
-      node.domRow.scrollIntoView({ block: 'nearest' });
+      node.domRow.scrollIntoView({ block: 'nearest', behavior: smooth ? 'smooth' : 'auto' });
     }
+  };
+
+  T.locateCurrent = function (pid) {
+    if (_filterTerm) T.filter('');
+    T.revealPage(pid, true);
   };
 })(window);

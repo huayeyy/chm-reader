@@ -28,22 +28,25 @@
     R.state.init(meta);
     R.toc.init(meta, document.getElementById('tocContainer'));
     R.renderer.init();
+    R.tabs.init();
+    R.searchUi.init();
     R.ui.init();
     R.loader.registerSW();
 
     var initial = parseRouteHash();
     if (initial && R.getPageInfo(initial.pid)) {
-      R.ui.navigate(initial.pid, initial.anchor);
-    } else {
-      R.ui.navigate(meta.home || 0, '');
+      R.tabs.navigate(initial.pid, initial.anchor);
+    } else if (!R.tabs.restoreWorkspace()) {
+      R.tabs.navigate(meta.home || 0, '');
     }
 
     global.addEventListener('hashchange', function () {
       var route = parseRouteHash();
       if (route && R.getPageInfo(route.pid)) {
-        var cur = R.renderer.getPaneState('primary');
+        var activePane = R.tabs.getActivePane();
+        var cur = R.renderer.getPaneState(activePane);
         if (cur.pid !== route.pid || cur.anchor !== route.anchor) {
-          R.ui.navigate(route.pid, route.anchor);
+          R.tabs.navigate(route.pid, route.anchor);
         }
       }
     });

@@ -1,105 +1,147 @@
 :root,
 html[data-theme="light"] {
-  --bg: #ffffff;
-  --bg-panel: #f6f5f2;
-  --bg-card: #ffffff;
-  --bg-hover: #eceae4;
-  --bg-code: #f1efe9;
-  --line: #e6e3dc;
-  --line-strong: #d4d0c7;
-  --txt: #262320;
-  --txt2: #57524c;
-  --muted: #8a847a;
-  --accent: #b4233b;
-  --accent-soft: #fdf0f2;
-  --accent-line: #f1bcc6;
-  --mark-bg: #fde68a;
-  --mark-txt: #1c1917;
-  --ring: 0 0 0 3px rgba(180, 35, 59, 0.16);
-  --shadow: 0 4px 18px rgba(20, 18, 15, 0.09);
-  --shadow-lg: 0 16px 48px rgba(20, 18, 15, 0.18);
-  --table-stripe: #faf9f6;
-  --table-head: #f0ede6;
+  --canvas: #FAF9F6;
+  --surface: #FFFFFF;
+  --surface-elevated: rgba(255, 255, 255, 0.94);
+  --surface-sidebar: #F3F1EC;
+  --surface-hover: #EAE6DD;
+  --surface-code: #F2EFE8;
+  --surface-glass: rgba(250, 249, 246, 0.84);
+
+  --border-subtle: #EAE6DE;
+  --border-strong: #D6D0C4;
+
+  --ink: #1C1917;
+  --ink-secondary: #57534E;
+  --ink-muted: #8C857B;
+
+  --accent: #A62639;
+  --accent-soft: rgba(166, 38, 57, 0.09);
+  --accent-border: rgba(166, 38, 57, 0.28);
+
+  --mark-bg: #FDE68A;
+  --mark-ink: #1C1917;
+
+  --shadow-sm: 0 2px 8px rgba(28, 25, 23, 0.06);
+  --shadow-md: 0 10px 30px rgba(28, 25, 23, 0.11);
+  --shadow-lg: 0 20px 52px rgba(28, 25, 23, 0.16);
+  --ring: 0 0 0 3px rgba(166, 38, 57, 0.15);
+
+  --table-head: #F4F1EA;
+  --table-stripe: #FAF8F4;
+
   --dnd-term: #157347;
-  --dnd-spell: #6d28d9;
-  --dnd-item: #1d4ed8;
-  --dnd-monster: #c2410c;
-  --tier-core: #b4233b;
-  --tier-supp: #7c3aed;
-  --tier-ref: #0f766e;
-  --tier-set: #2563eb;
-  --tier-mod: #b45309;
-  --tier-3p: #64748b;
+  --dnd-spell: #6D28D9;
+  --dnd-item: #1D4ED8;
+  --dnd-monster: #C2410C;
+
+  --tier-core: #A62639;
+  --tier-supp: #7C3AED;
+  --tier-ref: #0F766E;
+  --tier-set: #2563EB;
+  --tier-mod: #B45309;
+  --tier-3p: #64748B;
 }
 
 html[data-theme="paper"] {
-  --bg: #f6f1e6;
-  --bg-panel: #ede6d6;
-  --bg-card: #fbf7ee;
-  --bg-hover: #e5dcc9;
-  --bg-code: #eae2d0;
-  --line: #ded4c1;
-  --line-strong: #cabda5;
-  --txt: #2d261e;
-  --txt2: #5a4f42;
-  --muted: #887c6c;
-  --accent: #9c2b2e;
-  --accent-soft: #f5e5e1;
-  --accent-line: #deb7b0;
-  --mark-bg: #f5d375;
-  --mark-txt: #231c14;
-  --ring: 0 0 0 3px rgba(156, 43, 46, 0.18);
-  --shadow: 0 4px 18px rgba(45, 38, 30, 0.08);
-  --shadow-lg: 0 16px 48px rgba(45, 38, 30, 0.18);
-  --table-stripe: #f1eadc;
-  --table-head: #e7decb;
+  --canvas: #F3ECDF;
+  --surface: #FAF5EA;
+  --surface-elevated: rgba(250, 245, 234, 0.96);
+  --surface-sidebar: #EBE2D0;
+  --surface-hover: #E1D6C1;
+  --surface-code: #EAE0CD;
+  --surface-glass: rgba(243, 236, 223, 0.86);
+
+  --border-subtle: #DFD4BF;
+  --border-strong: #C9BA9E;
+
+  --ink: #2B231A;
+  --ink-secondary: #645748;
+  --ink-muted: #8F806E;
+
+  --accent: #962D2A;
+  --accent-soft: rgba(150, 45, 42, 0.10);
+  --accent-border: rgba(150, 45, 42, 0.30);
+
+  --mark-bg: #F3D170;
+  --mark-ink: #231C14;
+
+  --shadow-sm: 0 2px 8px rgba(43, 35, 26, 0.06);
+  --shadow-md: 0 10px 30px rgba(43, 35, 26, 0.12);
+  --shadow-lg: 0 20px 52px rgba(43, 35, 26, 0.18);
+  --ring: 0 0 0 3px rgba(150, 45, 42, 0.17);
+
+  --table-head: #ECE3D0;
+  --table-stripe: #F5EFE2;
+
   --dnd-term: #166534;
-  --dnd-spell: #6b21a8;
-  --dnd-item: #1e40af;
-  --dnd-monster: #9a3412;
-  --tier-core: #9c2b2e;
-  --tier-supp: #6d28d9;
-  --tier-ref: #0f766e;
-  --tier-set: #1d4ed8;
-  --tier-mod: #b45309;
-  --tier-3p: #64748b;
+  --dnd-spell: #6B21A8;
+  --dnd-item: #1E40AF;
+  --dnd-monster: #9A3412;
+
+  --tier-core: #962D2A;
+  --tier-supp: #6D28D9;
+  --tier-ref: #0F766E;
+  --tier-set: #1D4ED8;
+  --tier-mod: #B45309;
+  --tier-3p: #64748B;
 }
 
 html[data-theme="dark"] {
-  --bg: #151412;
-  --bg-panel: #1c1b18;
-  --bg-card: #211f1c;
-  --bg-hover: #2a2823;
-  --bg-code: #26241f;
-  --line: #2d2b26;
-  --line-strong: #3d3932;
-  --txt: #e8e4dc;
-  --txt2: #b5afa4;
-  --muted: #7f796f;
-  --accent: #fb7185;
-  --accent-soft: rgba(251, 113, 133, 0.14);
-  --accent-line: #5b2530;
-  --mark-bg: #785b18;
-  --mark-txt: #fff7e0;
-  --ring: 0 0 0 3px rgba(251, 113, 133, 0.22);
-  --shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
-  --shadow-lg: 0 18px 54px rgba(0, 0, 0, 0.65);
-  --table-stripe: #1a1916;
-  --table-head: #262420;
-  --dnd-term: #4ade80;
-  --dnd-spell: #c084fc;
-  --dnd-item: #60a5fa;
-  --dnd-monster: #fb923c;
-  --tier-core: #fb7185;
-  --tier-supp: #c084fc;
-  --tier-ref: #2dd4bf;
-  --tier-set: #60a5fa;
-  --tier-mod: #fbbf24;
-  --tier-3p: #94a3b8;
+  --canvas: #121110;
+  --surface: #191815;
+  --surface-elevated: rgba(30, 28, 25, 0.96);
+  --surface-sidebar: #151412;
+  --surface-hover: #25231F;
+  --surface-code: #22201C;
+  --surface-glass: rgba(18, 17, 16, 0.84);
+
+  --border-subtle: #272521;
+  --border-strong: #3A362F;
+
+  --ink: #E7E2D8;
+  --ink-secondary: #A8A095;
+  --ink-muted: #787168;
+
+  --accent: #E87989;
+  --accent-soft: rgba(232, 121, 137, 0.14);
+  --accent-border: rgba(232, 121, 137, 0.34);
+
+  --mark-bg: #715618;
+  --mark-ink: #FFF7E0;
+
+  --shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.35);
+  --shadow-md: 0 12px 34px rgba(0, 0, 0, 0.48);
+  --shadow-lg: 0 24px 60px rgba(0, 0, 0, 0.65);
+  --ring: 0 0 0 3px rgba(232, 121, 137, 0.22);
+
+  --table-head: #22201C;
+  --table-stripe: #1D1B18;
+
+  --dnd-term: #4ADE80;
+  --dnd-spell: #C084FC;
+  --dnd-item: #60A5FA;
+  --dnd-monster: #FB923C;
+
+  --tier-core: #E87989;
+  --tier-supp: #C084FC;
+  --tier-ref: #2DD4BF;
+  --tier-set: #60A5FA;
+  --tier-mod: #FBBF24;
+  --tier-3p: #94A3B8;
 }
 
 :root {
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-serif: "Noto Serif SC", "Songti SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
   --reader-font-size: 16px;
-  --reader-line-height: 1.72;
-  --reader-max-width: 860px;
+  --reader-line-height: 1.75;
+  --reader-max-width: 780px;
+  --reader-font-family: var(--font-sans);
+  --sidebar-width: 286px;
 }

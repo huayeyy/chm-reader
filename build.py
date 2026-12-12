@@ -56,6 +56,7 @@ def build_book(
     out_dir: str | None = None,
     title: str | None = None,
     preset_path: str | None = None,
+    auto_preset: bool = True,
     is_dir: bool = False,
     num_shards: int = 64,
     make_zip: bool = False,
@@ -101,7 +102,12 @@ def build_book(
 
         sources, page_to_source = extract_sources(tree, all_rels)
         presets_dir = os.path.join(HERE, "presets")
-        preset = load_preset(preset_path) if preset_path else maybe_auto_preset(book_title, sources, presets_dir)
+        if preset_path:
+            preset = load_preset(preset_path)
+        elif auto_preset:
+            preset = maybe_auto_preset(book_title, sources, presets_dir)
+        else:
+            preset = None
         if preset:
             log(f"Applying priority preset: {preset.get('name', preset_path)}")
         sources, profiles = apply_priority(sources, preset)
@@ -209,16 +215,44 @@ def build_book(
             shutil.rmtree(temp_stage, ignore_errors=True)
 
 
+def _hide_console_if_owned():
+    """Hide console window only when launched standalone (e.g. double-click / drag-drop)."""
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        hwnd = k.GetConsoleWindow()
+        if not hwnd:
+            return
+        arr = (ctypes.c_uint * 8)()
+        if k.GetConsoleProcessList(arr, 8) <= 1:
+            ctypes.windll.user32.ShowWindow(hwnd, 0)
+    except Exception:
+        pass
+
+
 def main():
     ap = argparse.ArgumentParser(description="Build modern web reader from CHM or unpacked HTML dir.")
-    ap.add_argument("source", help="Path to .chm file or unpacked pages directory")
+    ap.add_argument("source", nargs="?", help="Path to .chm file or unpacked pages directory (omit to open GUI)")
     ap.add_argument("-o", "--out", help="Output directory")
     ap.add_argument("-t", "--title", help="Override book title")
     ap.add_argument("--preset", help="Priority preset JSON path")
     ap.add_argument("--dir", action="store_true", help="Treat source as unpacked HTML directory")
     ap.add_argument("--shards", type=int, default=64, help="Number of inverted index shards (default 64)")
     ap.add_argument("--zip", action="store_true", help="Also emit <out>.zip archive for sharing")
+    ap.add_argument("--gui", action="store_true", help="Launch graphical packager")
+    ap.add_argument("--auto-start", action="store_true", help="Auto-start packaging in GUI mode")
     args = ap.parse_args()
+
+    if args.gui or not args.source:
+        from builder.gui import run_gui
+        _hide_console_if_owned()
+        run_gui(
+            build_fn=build_book,
+            root_dir=HERE,
+            initial_source=args.source,
+            auto_start=bool(args.auto_start and args.source),
+        )
+        return
 
     build_book(
         source_path=args.source,

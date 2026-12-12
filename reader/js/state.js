@@ -7,18 +7,18 @@
   var _bookKey = 'default';
   var _prefs = {
     theme: 'light',
+    fontFamily: 'sans',
     fontSize: 16,
-    lineHeight: 1.72,
-    readingWidth: 860,
-    navWidth: 320,
+    lineHeight: 1.75,
+    readingWidth: 780,
+    navWidth: 286,
     navClosed: false,
     outlineClosed: false,
     profileId: 'default',
     weights: {},     // sourceId -> number
     muted: {},       // sourceId -> true
     bookmarks: [],   // [{pid, anchor, title, sourceName, ts}]
-    tabs: [],        // [{id, pid, anchor, title}]
-    activeTabId: null
+    workspace: null  // {activePane, splitVisible, splitRatio, primary, secondary}
   };
 
   function lsGet(k) {
@@ -46,7 +46,6 @@
       } catch (e) {}
     }
 
-    // Initialize weights/muted from active profile if unset
     if (!Object.keys(_prefs.weights).length) {
       St.applyProfile(_prefs.profileId || (meta.profiles[0] && meta.profiles[0].id) || 'default', true);
     }
@@ -61,21 +60,38 @@
   St.get = function (k) { return _prefs[k]; };
   St.set = function (k, v) { _prefs[k] = v; St.save(); };
 
+  St.saveWorkspace = function (ws) {
+    _prefs.workspace = ws || null;
+    St.save();
+  };
+
+  St.getWorkspace = function () {
+    return _prefs.workspace || null;
+  };
+
   St.applyAppearance = function () {
     document.documentElement.setAttribute('data-theme', _prefs.theme);
     var root = document.documentElement.style;
     root.setProperty('--reader-font-size', _prefs.fontSize + 'px');
     root.setProperty('--reader-line-height', String(_prefs.lineHeight));
     root.setProperty('--reader-max-width', _prefs.readingWidth + 'px');
+    root.setProperty(
+      '--reader-font-family',
+      _prefs.fontFamily === 'serif' ? 'var(--font-serif)' : 'var(--font-sans)'
+    );
 
-    var sb = document.getElementById('sidebar');
-    if (sb && _prefs.navWidth) {
-      var w = Math.max(220, Math.min(540, _prefs.navWidth));
-      sb.style.width = w + 'px';
-      sb.style.flex = '0 0 ' + w + 'px';
+    if (_prefs.navWidth) {
+      var w = Math.max(220, Math.min(480, Number(_prefs.navWidth) || 286));
+      root.setProperty('--sidebar-width', w + 'px');
     }
+
     document.body.classList.toggle('nav-closed', !!_prefs.navClosed);
     document.body.classList.toggle('outline-closed', !!_prefs.outlineClosed);
+
+    var navBtn = document.getElementById('btnToggleNav');
+    if (navBtn) navBtn.classList.toggle('active', !_prefs.navClosed);
+    var outBtn = document.getElementById('btnToggleOutline');
+    if (outBtn) outBtn.classList.toggle('active', !_prefs.outlineClosed);
   };
 
   St.applyProfile = function (profileId, silent) {
