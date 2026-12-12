@@ -105,10 +105,12 @@
     var closeBtn = els.head.querySelector('.btn-close-split');
     if (closeBtn) {
       closeBtn.addEventListener('click', function () {
-        R.ui.setSplitVisible(false);
+        R.ui.closeGroup('secondary');
       });
     }
   }
+
+  var _outlinePane = 'primary';
 
   function buildOutline(bodyEl, scrollEl) {
     var listEl = document.getElementById('outlineList');
@@ -147,6 +149,14 @@
     }
     listEl.appendChild(frag);
   }
+
+  Rn.syncOutline = function (paneName) {
+    _outlinePane = paneName || 'primary';
+    var els = getPaneEls(_outlinePane);
+    if (els.body && els.scroll) {
+      buildOutline(els.body, els.scroll);
+    }
+  };
 
   function setActiveOutline(activeLink) {
     for (var i = 0; i < _outlineLinks.length; i++) {
@@ -263,16 +273,19 @@
       card.addEventListener('mouseleave', function () { _hideHoverTimer = setTimeout(hideHoverCard, 120); });
     }
 
-    pEls.scroll.addEventListener('scroll', function () {
-      if (!_outlineLinks.length) return;
-      var scrollTop = pEls.scroll.getBoundingClientRect().top + 36;
-      var best = _outlineLinks[0];
-      for (var i = 0; i < _outlineLinks.length; i++) {
-        if (_outlineLinks[i].el.getBoundingClientRect().top <= scrollTop) best = _outlineLinks[i];
-        else break;
-      }
-      if (best) setActiveOutline(best.link);
-    }, { passive: true });
+    ['primary', 'secondary'].forEach(function (pn) {
+      var scrollEl = getPaneEls(pn).scroll;
+      scrollEl.addEventListener('scroll', function () {
+        if (_outlinePane !== pn || !_outlineLinks.length) return;
+        var scrollTop = scrollEl.getBoundingClientRect().top + 36;
+        var best = _outlineLinks[0];
+        for (var i = 0; i < _outlineLinks.length; i++) {
+          if (_outlineLinks[i].el.getBoundingClientRect().top <= scrollTop) best = _outlineLinks[i];
+          else break;
+        }
+        if (best) setActiveOutline(best.link);
+      }, { passive: true });
+    });
   };
 
   Rn.getPaneState = function (paneName) {
@@ -297,8 +310,8 @@
         highlightTermsInContainer(els.body, opts.highlightTerms);
       }
 
-      if (paneName === 'primary') {
-        buildOutline(els.body, els.scroll);
+      if (paneName === R.ui.getActivePane()) {
+        Rn.syncOutline(paneName);
       }
 
       if (anchor) {

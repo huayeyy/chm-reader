@@ -81,6 +81,18 @@
       toggleExpand(node, filterActive);
     });
 
+    if (!hasKids && node.pid >= 0 && !(node.flags & 3)) {
+      row.draggable = true;
+      row.addEventListener('dragstart', function (e) {
+        R.ui.beginDrag(e, {
+          kind: 'toc',
+          pid: node.pid,
+          anchor: node.frag || '',
+          title: node.name
+        }, row);
+      });
+    }
+
     row.addEventListener('click', function (e) {
       if (node.flags & 1) return;
       if (node.flags & 2) {
@@ -89,6 +101,7 @@
       }
       if (node.pid >= 0) {
         R.ui.navigate(node.pid, node.frag, {
+          preview: !(e.ctrlKey || e.metaKey),
           newTab: e.ctrlKey || e.metaKey,
           split: e.shiftKey
         });
@@ -100,9 +113,16 @@
     });
 
     row.addEventListener('dblclick', function (e) {
-      if (!hasKids) return;
-      e.preventDefault();
-      toggleExpand(node, filterActive);
+      if (hasKids) {
+        e.preventDefault();
+        toggleExpand(node, filterActive);
+        return;
+      }
+      if (node.pid >= 0 && !(node.flags & 3)) {
+        e.preventDefault();
+        R.ui.navigate(node.pid, node.frag, { newTab: true, pin: true });
+        T.setActiveNode(node);
+      }
     });
 
     if (hasKids && node.expanded) {

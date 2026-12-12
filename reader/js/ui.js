@@ -9,77 +9,41 @@
   var _selectedIdx = 0;
   var _searchTimer = null;
   var _includeMutedTemp = false;
-  var _tabs = [];
-  var _activeTabId = null;
+
+  var _groups = {
+    primary: { tabs: [], activeId: null },
+    secondary: { tabs: [], activeId: null }
+  };
+  var _activePane = 'primary';
   var _nextTabSeq = 1;
   var _splitVisible = false;
+  var _splitRatio = 50;
+  var _dragPayload = null;
+  var _dragEl = null;
 
-  /* ---------- Tabs & Navigation ---------- */
-  function renderTabs() {
-    var bar = document.getElementById('tabBar');
-    if (!bar) return;
-    bar.innerHTML = '';
-    for (var i = 0; i < _tabs.length; i++) {
-      var tb = _tabs[i];
-      var item = document.createElement('div');
-      item.className = 'tab-item' + (tb.id === _activeTabId ? ' active' : '');
-      item.title = tb.title;
-
-      var span = document.createElement('span');
-      span.className = 'tab-title';
-      span.textContent = tb.title;
-      item.appendChild(span);
-
-      if (_tabs.length > 1) {
-        var cls = document.createElement('button');
-        cls.className = 'tab-close';
-        cls.textContent = '×';
-        cls.title = '关闭标签';
-        (function (tid) {
-          cls.addEventListener('click', function (e) {
-            e.stopPropagation();
-            closeTab(tid);
-          });
-        })(tb.id);
-        item.appendChild(cls);
-      }
-
-      (function (tabObj) {
-        item.addEventListener('click', function () {
-          activateTab(tabObj.id);
-        });
-      })(tb);
-      bar.appendChild(item);
-    }
+  function otherPane(p) {
+    return p === 'primary' ? 'secondary' : 'primary';
   }
 
-  function closeTab(tid) {
-    var idx = -1;
-    for (var i = 0; i < _tabs.length; i++) {
-      if (_tabs[i].id === tid) { idx = i; break; }
+  function findTabIndex(group, tabId) {
+    for (var i = 0; i < group.tabs.length; i++) {
+      if (group.tabs[i].id === tabId) return i;
     }
-    if (idx < 0 || _tabs.length <= 1) return;
-    _tabs.splice(idx, 1);
-    if (_activeTabId === tid) {
-      var next = _tabs[Math.min(idx, _tabs.length - 1)];
-      activateTab(next.id);
-    } else {
-      renderTabs();
-    }
+    return -1;
   }
 
-  function activateTab(tid) {
-    var tb = null;
-    for (var i = 0; i < _tabs.length; i++) {
-      if (_tabs[i].id === tid) { tb = _tabs[i]; break; }
+  function findTabByPid(group, pid) {
+    for (var i = 0; i < group.tabs.length; i++) {
+      if (group.tabs[i].pid === pid) return group.tabs[i];
     }
-    if (!tb) return;
-    _activeTabId = tid;
-    renderTabs();
-    R.renderer.renderPage('primary', tb.pid, tb.anchor, { highlightTerms: tb.terms });
-    R.toc.revealPage(tb.pid);
-    updateHash(tb.pid, tb.anchor);
-    document.title = tb.title + ' · ' + (R.meta.book || '');
+    return null;
+  }
+
+  function getTab(paneName, tabId) {
+    var g = _groups[paneName];
+    if (!g) return null;
+    var idx = findTabIndex(g, tabId || g.activeId);
+    return idx >= 0 ? g.tabs[idx] : null;
   }
 
   function updateHash(pid, anchor) {
@@ -89,53 +53,417 @@
     }
   }
 
+  function applySplitRatio() {
+    var p1 = document.getElementById('panePrimary');
+    var p2 = document.getElementById('paneSecondary');
+    if (!p1 || !p2) return;
+    if (!_splitVisible) {
+      p1.style.flex = '1 1 100%';
+      p2.style.flex = '';
+    } else {
+      var r = Math.max(25, Math.min(75, _splitRatio));
+      p1.style.flex = '0 0 ' + r + '%';
+      p2.style.flex = '1 1 0';
+    }
+  }
+
+  UI.getActivePane = function () {
+    return _activePane;
+  };
+
+  UI.setActivePane = function (paneName) {
+    if (paneName !== 'primary' && paneName !== 'secondary') return;
+    if (paneName === 'secondary' && !_splitVisible) return;
+    _activePane = paneName;
+    var p1 = document.getElementById('panePrimary');
+    var p2 = document.getElementById('paneSecondary');
+    if (p1) p1.classList.toggle('active-pane', _activePane === 'primary');
+    if (p2) p2.classList.toggle('active-pane', _activePane === 'secondary');
+
+    var tb = getTab(_activePane);
+    if (tb) {
+      R.renderer.syncOutline(_activePane);
+      R.toc.revealPage(tb.pid);
+      updateHash(tb.pid, tb.anchor);
+      document.title = tb.title + ' · ' + (R.meta.book || '');
+    }
+  };
+
+  UI.setSplitVisible = function (show) {
+    _splitVisible = !!show;
+    var sec = document.getElementById('paneSecondary');
+    var div = document.getElementById('paneDivider');
+    var btn = document.getElementById('btnToggleSplit');
+    if (sec) sec.hidden = !_splitVisible;
+    if (div) div.hidden = !_splitVisible;
+    if (btn) btn.classList.toggle('active', _splitVisible);
+    if (!_splitVisible && _activePane === 'secondary') {
+      UI.setActivePane('primary');
+    }
+    applySplitRatio();
+  };
+
+  UI.closeGroup = function (paneName) {
+    if (paneName === 'secondary') {
+      _groups.secondary.tabs = [];
+      _groups.secondary.activeId = null;
+      renderGroupTabs('secondary');
+      UI.setSplitVisible(false);
+      UI.setActivePane('primary');
+      return;
+    }
+    if (paneName === 'primary' && _splitVisible && _groups.secondary.tabs.length) {
+      _groups.primary.tabs = _groups.secondary.tabs.slice();
+      _groups.primary.activeId = _groups.secondary.activeId;
+      _groups.secondary.tabs = [];
+      _groups.secondary.activeId = null;
+      UI.setSplitVisible(false);
+      activateTab('primary', _groups.primary.activeId);
+    }
+  };
+
+  function renderGroupTabs(paneName) {
+    var bar = document.getElementById(paneName === 'secondary' ? 'secondaryTabs' : 'primaryTabs');
+    var g = _groups[paneName];
+    if (!bar || !g) return;
+    bar.innerHTML = '';
+
+    for (var i = 0; i < g.tabs.length; i++) {
+      (function (tb) {
+        var item = document.createElement('div');
+        item.className = 'tab-item' +
+          (tb.id === g.activeId ? ' active' : '') +
+          (tb.preview ? ' preview' : '');
+        item.title = tb.title + (tb.preview ? '（预览标签，双击固定）' : '');
+        item.draggable = true;
+        item.setAttribute('data-tab-id', tb.id);
+
+        var span = document.createElement('span');
+        span.className = 'tab-title';
+        span.textContent = tb.title;
+        item.appendChild(span);
+
+        if (g.tabs.length > 1 || paneName === 'secondary' || _splitVisible) {
+          var cls = document.createElement('button');
+          cls.className = 'tab-close';
+          cls.textContent = '×';
+          cls.title = '关闭标签';
+          cls.addEventListener('click', function (e) {
+            e.stopPropagation();
+            closeTab(paneName, tb.id);
+          });
+          item.appendChild(cls);
+        }
+
+        item.addEventListener('click', function () {
+          activateTab(paneName, tb.id);
+        });
+        item.addEventListener('dblclick', function (e) {
+          e.preventDefault();
+          if (tb.preview) {
+            tb.preview = false;
+            renderGroupTabs(paneName);
+          }
+        });
+        item.addEventListener('auxclick', function (e) {
+          if (e.button === 1) {
+            e.preventDefault();
+            closeTab(paneName, tb.id);
+          }
+        });
+
+        item.addEventListener('dragstart', function (e) {
+          UI.beginDrag(e, {
+            kind: 'tab',
+            pane: paneName,
+            tabId: tb.id,
+            pid: tb.pid,
+            anchor: tb.anchor,
+            title: tb.title,
+            terms: tb.terms || null
+          }, item);
+        });
+
+        item.addEventListener('dragover', function (e) {
+          if (!_dragPayload) return;
+          e.preventDefault();
+          e.stopPropagation();
+          item.classList.add('drag-over');
+        });
+        item.addEventListener('dragleave', function () {
+          item.classList.remove('drag-over');
+        });
+        item.addEventListener('drop', function (e) {
+          if (!_dragPayload) return;
+          e.preventDefault();
+          e.stopPropagation();
+          item.classList.remove('drag-over');
+          handleDropOnTabBar(_dragPayload, paneName, tb.id);
+        });
+
+        bar.appendChild(item);
+      })(g.tabs[i]);
+    }
+  }
+
+  function closeTab(paneName, tid) {
+    var g = _groups[paneName];
+    if (!g) return;
+    var idx = findTabIndex(g, tid);
+    if (idx < 0) return;
+
+    if (g.tabs.length <= 1) {
+      if (paneName === 'secondary' || _splitVisible) {
+        UI.closeGroup(paneName);
+      }
+      return;
+    }
+
+    g.tabs.splice(idx, 1);
+    if (g.activeId === tid) {
+      var next = g.tabs[Math.min(idx, g.tabs.length - 1)];
+      activateTab(paneName, next.id);
+    } else {
+      renderGroupTabs(paneName);
+    }
+  }
+
+  function activateTab(paneName, tid) {
+    var g = _groups[paneName];
+    if (!g) return;
+    var tb = getTab(paneName, tid);
+    if (!tb) return;
+    g.activeId = tb.id;
+    _activePane = paneName;
+
+    var p1 = document.getElementById('panePrimary');
+    var p2 = document.getElementById('paneSecondary');
+    if (p1) p1.classList.toggle('active-pane', _activePane === 'primary');
+    if (p2) p2.classList.toggle('active-pane', _activePane === 'secondary');
+
+    renderGroupTabs(paneName);
+    R.renderer.renderPage(paneName, tb.pid, tb.anchor, { highlightTerms: tb.terms });
+    R.toc.revealPage(tb.pid);
+    updateHash(tb.pid, tb.anchor);
+    document.title = tb.title + ' · ' + (R.meta.book || '');
+  }
+
   UI.navigate = function (pid, anchor, opts) {
     opts = opts || {};
     var page = R.getPageInfo(pid);
     if (!page) return;
     var anc = anchor || '';
 
-    if (opts.split) {
+    var targetPane = opts.split ? 'secondary' : (opts.pane || _activePane);
+    if (targetPane === 'secondary') {
       UI.setSplitVisible(true);
-      R.renderer.renderPage('secondary', pid, anc, { highlightTerms: opts.terms });
+    }
+
+    var g = _groups[targetPane];
+    var existing = findTabByPid(g, pid);
+    if (existing) {
+      existing.anchor = anc;
+      existing.terms = opts.terms || null;
+      if (opts.pin || opts.newTab) existing.preview = false;
+      activateTab(targetPane, existing.id);
       return;
     }
 
-    if (opts.pane === 'secondary') {
-      R.renderer.renderPage('secondary', pid, anc, { highlightTerms: opts.terms });
+    if (!g.tabs.length) {
+      var firstId = 't' + (_nextTabSeq++);
+      g.tabs.push({
+        id: firstId,
+        pid: pid,
+        anchor: anc,
+        title: page.title,
+        terms: opts.terms || null,
+        preview: !!opts.preview && !opts.pin && !opts.newTab
+      });
+      activateTab(targetPane, firstId);
       return;
     }
 
-    if (opts.newTab || !_tabs.length) {
-      var tid = 't' + (_nextTabSeq++);
-      _tabs.push({ id: tid, pid: pid, anchor: anc, title: page.title, terms: opts.terms || null });
-      if (_tabs.length > 10) _tabs.shift();
-      activateTab(tid);
-      return;
-    }
-
-    // Update current active tab
-    for (var i = 0; i < _tabs.length; i++) {
-      if (_tabs[i].id === _activeTabId) {
-        _tabs[i].pid = pid;
-        _tabs[i].anchor = anc;
-        _tabs[i].title = page.title;
-        _tabs[i].terms = opts.terms || null;
-        break;
+    if (opts.preview && !opts.newTab && !opts.pin) {
+      var prevTab = null;
+      for (var i = 0; i < g.tabs.length; i++) {
+        if (g.tabs[i].preview) { prevTab = g.tabs[i]; break; }
       }
+      if (prevTab) {
+        prevTab.pid = pid;
+        prevTab.anchor = anc;
+        prevTab.title = page.title;
+        prevTab.terms = opts.terms || null;
+        activateTab(targetPane, prevTab.id);
+        return;
+      }
+      var pvId = 't' + (_nextTabSeq++);
+      g.tabs.push({
+        id: pvId,
+        pid: pid,
+        anchor: anc,
+        title: page.title,
+        terms: opts.terms || null,
+        preview: true
+      });
+      if (g.tabs.length > 12) g.tabs.shift();
+      activateTab(targetPane, pvId);
+      return;
     }
-    activateTab(_activeTabId);
+
+    if (opts.newTab || opts.pin) {
+      var newId = 't' + (_nextTabSeq++);
+      g.tabs.push({
+        id: newId,
+        pid: pid,
+        anchor: anc,
+        title: page.title,
+        terms: opts.terms || null,
+        preview: false
+      });
+      if (g.tabs.length > 12) g.tabs.shift();
+      activateTab(targetPane, newId);
+      return;
+    }
+
+    // Default in-place update for active tab (e.g. clicking an internal link in page)
+    var cur = getTab(targetPane);
+    if (cur) {
+      cur.pid = pid;
+      cur.anchor = anc;
+      cur.title = page.title;
+      cur.terms = opts.terms || null;
+      activateTab(targetPane, cur.id);
+    }
   };
 
-  UI.setSplitVisible = function (show) {
-    _splitVisible = !!show;
-    var sec = document.getElementById('paneSecondary');
-    var btn = document.getElementById('btnToggleSplit');
-    if (sec) sec.hidden = !_splitVisible;
-    if (btn) btn.classList.toggle('active', _splitVisible);
+  /* ---------- Drag & Drop Split Workspace ---------- */
+  UI.beginDrag = function (e, payload, el) {
+    _dragPayload = payload;
+    _dragEl = el || null;
+    if (_dragEl) _dragEl.classList.add('dragging');
+    if (e && e.dataTransfer) {
+      e.dataTransfer.effectAllowed = 'move';
+      try { e.dataTransfer.setData('text/plain', payload.title || String(payload.pid)); } catch (err) {}
+    }
+    if (payload.kind === 'search') {
+      setTimeout(hideSearchPopover, 0);
+    }
   };
 
-  /* ---------- Search Modal ---------- */
+  function clearDragState() {
+    if (_dragEl) _dragEl.classList.remove('dragging');
+    _dragEl = null;
+    _dragPayload = null;
+    var ov = document.getElementById('dropOverlay');
+    if (ov) ov.hidden = true;
+    document.querySelectorAll('.drop-zone.drag-active').forEach(function (z) { z.classList.remove('drag-active'); });
+    document.querySelectorAll('.tabbar.drag-target').forEach(function (b) { b.classList.remove('drag-target'); });
+    document.querySelectorAll('.tab-item.drag-over').forEach(function (t) { t.classList.remove('drag-over'); });
+  }
+
+  function handleDropOnPane(payload, targetPane, insertBeforeTabId) {
+    if (!payload) return;
+    if (targetPane === 'secondary') UI.setSplitVisible(true);
+    var dst = _groups[targetPane];
+
+    if (payload.kind === 'tab') {
+      var srcPane = payload.pane;
+      var src = _groups[srcPane];
+      if (srcPane === targetPane) {
+        if (!insertBeforeTabId || insertBeforeTabId === payload.tabId) return;
+        var fromIdx = findTabIndex(src, payload.tabId);
+        var toIdx = findTabIndex(src, insertBeforeTabId);
+        if (fromIdx < 0 || toIdx < 0) return;
+        var moved = src.tabs.splice(fromIdx, 1)[0];
+        toIdx = findTabIndex(src, insertBeforeTabId);
+        src.tabs.splice(toIdx, 0, moved);
+        renderGroupTabs(targetPane);
+        return;
+      }
+
+      // Cross-pane tab drag
+      var srcTab = getTab(srcPane, payload.tabId);
+      if (!srcTab) return;
+      var dup = findTabByPid(dst, srcTab.pid);
+      var newTabObj = dup || {
+        id: 't' + (_nextTabSeq++),
+        pid: srcTab.pid,
+        anchor: srcTab.anchor,
+        title: srcTab.title,
+        terms: srcTab.terms || null,
+        preview: false
+      };
+      newTabObj.preview = false;
+
+      if (!dup) {
+        var insIdx = insertBeforeTabId ? findTabIndex(dst, insertBeforeTabId) : -1;
+        if (insIdx >= 0) dst.tabs.splice(insIdx, 0, newTabObj);
+        else dst.tabs.push(newTabObj);
+      }
+
+      // Remove from source if source still has another tab; if sole tab, keep source open so comparison works
+      if (src.tabs.length > 1) {
+        var rmIdx = findTabIndex(src, srcTab.id);
+        src.tabs.splice(rmIdx, 1);
+        if (src.activeId === srcTab.id) {
+          var nextSrc = src.tabs[Math.min(rmIdx, src.tabs.length - 1)];
+          src.activeId = nextSrc.id;
+          renderGroupTabs(srcPane);
+          R.renderer.renderPage(srcPane, nextSrc.pid, nextSrc.anchor, { highlightTerms: nextSrc.terms });
+        } else {
+          renderGroupTabs(srcPane);
+        }
+      } else if (srcPane === 'secondary') {
+        UI.closeGroup('secondary');
+      }
+
+      activateTab(targetPane, newTabObj.id);
+      return;
+    }
+
+    // TOC or Search item dropped onto pane
+    UI.navigate(payload.pid, payload.anchor || '', {
+      pane: targetPane,
+      newTab: true,
+      pin: true,
+      terms: payload.terms || null
+    });
+  }
+
+  function handleDropOnTabBar(payload, targetPane, insertBeforeTabId) {
+    handleDropOnPane(payload, targetPane, insertBeforeTabId);
+    clearDragState();
+  }
+
+  // Expose helper for programmatic tests / automation
+  UI.splitMoveOrOpen = function (payload, targetPane) {
+    handleDropOnPane(payload, targetPane, null);
+  };
+  UI.getStateSnapshot = function () {
+    return {
+      activePane: _activePane,
+      splitVisible: _splitVisible,
+      primaryTabs: _groups.primary.tabs.map(function (t) { return { id: t.id, pid: t.pid, title: t.title, preview: !!t.preview }; }),
+      secondaryTabs: _groups.secondary.tabs.map(function (t) { return { id: t.id, pid: t.pid, title: t.title, preview: !!t.preview }; }),
+      primaryActive: _groups.primary.activeId,
+      secondaryActive: _groups.secondary.activeId
+    };
+  };
+
+  /* ---------- Direct Search Popover ---------- */
+  function showSearchPopover() {
+    var pop = document.getElementById('searchPopover');
+    if (!pop) return;
+    _includeMutedTemp = false;
+    renderScopeChips();
+    pop.hidden = false;
+  }
+
+  function hideSearchPopover() {
+    var pop = document.getElementById('searchPopover');
+    if (pop) pop.hidden = true;
+  }
+
   function renderScopeChips() {
     var host = document.getElementById('scopeChips');
     if (!host || !R.meta) return;
@@ -174,7 +502,7 @@
     }
   }
 
-  function renderSearchHits(res, query, isStage2) {
+  function renderSearchHits(res, query) {
     var box = document.getElementById('searchResults');
     var status = document.getElementById('searchStatus');
     var mutedEl = document.getElementById('mutedBanner');
@@ -184,14 +512,13 @@
     _selectedIdx = 0;
 
     if (!query.trim()) {
-      status.textContent = '输入关键词即时检索词条与全文（空格表 AND）';
-      box.innerHTML = '';
+      status.textContent = '输入关键词即时检索';
+      box.innerHTML = '<div class="muted" style="padding:18px;text-align:center;">输入法术、专长、状态或关键词（空格表 AND，如 <code>免疫 心灵</code>）</div>';
       if (mutedEl) mutedEl.hidden = true;
       return;
     }
 
-    status.textContent = (isStage2 ? '全文检索 ' : '词条快查 ') +
-      '命中 ' + res.totalRaw + ' 项 · ' + res.ms + ' ms';
+    status.textContent = '命中 ' + res.totalRaw + ' 项 · ' + res.ms + ' ms';
 
     if (mutedEl) {
       if (res.mutedCount > 0 && !_includeMutedTemp) {
@@ -222,7 +549,7 @@
       var h = _searchResults[i];
       var snip = R.search.extractSnippetFromCachedPage(h, query);
       html +=
-        '<div class="hit-card' + (i === 0 ? ' selected' : '') + '" data-idx="' + i + '">' +
+        '<div class="hit-card' + (i === 0 ? ' selected' : '') + '" data-idx="' + i + '" draggable="true">' +
           '<div class="hit-top">' +
             '<span class="hit-title">' + R.highlightText(h.title, terms) + '</span>' +
             '<span class="hit-badges">' +
@@ -241,12 +568,10 @@
         '</div>';
     }
     box.innerHTML = html;
-
-    // Lazy snippet fill for top 10 cached/unloaded pages
-    hydrateTopSnippets(query, terms);
+    hydrateTopSnippets(query);
   }
 
-  function hydrateTopSnippets(query, terms) {
+  function hydrateTopSnippets(query) {
     var box = document.getElementById('searchResults');
     if (!box) return;
     var limit = Math.min(8, _searchResults.length);
@@ -267,31 +592,41 @@
     }
   }
 
-  function triggerSearch(immediateStage2) {
+  function triggerSearch(immediate) {
     var input = document.getElementById('searchInput');
+    var clearBtn = document.getElementById('btnClearSearch');
     if (!input) return;
     var q = input.value.trim();
+    if (clearBtn) clearBtn.hidden = !input.value;
     clearTimeout(_searchTimer);
+
     if (!q) {
       _includeMutedTemp = false;
-      renderSearchHits({ hits: [], totalRaw: 0, mutedCount: 0, ms: 0 }, '', false);
+      renderSearchHits({ hits: [], totalRaw: 0, mutedCount: 0, ms: 0 }, '');
       return;
     }
 
     var opts = { scope: _activeScope, includeMuted: _includeMutedTemp };
-    var s1 = R.search.quickStage1(q, opts);
-    renderSearchHits(s1, q, false);
+    var exec = function () {
+      var settled = false;
+      // Show Stage 1 immediately only if index shard loading takes > 110ms
+      var fallbackTimer = setTimeout(function () {
+        if (!settled && input.value.trim() === q) {
+          renderSearchHits(R.search.quickStage1(q, opts), q);
+        }
+      }, 110);
 
-    var runStage2 = function () {
       R.search.fullSearch(q, opts).then(function (res) {
+        settled = true;
+        clearTimeout(fallbackTimer);
         if (input.value.trim() === q) {
-          renderSearchHits(res, q, true);
+          renderSearchHits(res, q);
         }
       });
     };
 
-    if (immediateStage2) runStage2();
-    else _searchTimer = setTimeout(runStage2, 120);
+    if (immediate) exec();
+    else _searchTimer = setTimeout(exec, 75);
   }
 
   function openSearchHit(idx, mode) {
@@ -299,8 +634,9 @@
     if (!h) return;
     var q = (document.getElementById('searchInput') || {}).value || '';
     var terms = q.trim().split(/\s+/).filter(Boolean);
-    closeModals();
+    hideSearchPopover();
     UI.navigate(h.pid, h.anchor, {
+      preview: !(mode && (mode.newTab || mode.split)),
       newTab: !!(mode && mode.newTab),
       split: !!(mode && mode.split),
       terms: terms
@@ -309,15 +645,12 @@
 
   UI.openSearch = function () {
     closeModals();
-    var m = document.getElementById('searchModal');
     var input = document.getElementById('searchInput');
-    if (!m || !input) return;
-    _includeMutedTemp = false;
-    renderScopeChips();
-    m.hidden = false;
+    if (!input) return;
+    showSearchPopover();
     input.focus();
     input.select();
-    if (input.value.trim()) triggerSearch(true);
+    triggerSearch(true);
   };
 
   /* ---------- Priority Modal ---------- */
@@ -331,6 +664,15 @@
       if (profs[i].id === pid) { label = profs[i].label; break; }
     }
     pill.textContent = label;
+  }
+
+  function refreshSearchIfOpen() {
+    var pop = document.getElementById('searchPopover');
+    var inp = document.getElementById('searchInput');
+    if (pop && !pop.hidden && inp && inp.value.trim()) {
+      renderScopeChips();
+      triggerSearch(true);
+    }
   }
 
   function renderPriorityModal() {
@@ -352,12 +694,12 @@
           R.state.applyProfile(pid);
           updateProfilePill();
           renderPriorityModal();
+          refreshSearchIfOpen();
         });
       })(p.id);
       profHost.appendChild(btn);
     }
 
-    // Group sources by HHC group banner
     srcHost.innerHTML = '';
     var groups = [];
     var groupMap = {};
@@ -420,7 +762,8 @@
               R.state.setSourceWeight(src.id, nw);
               updateProfilePill();
               syncRowUI(nw);
-              renderProfileButtonsActive();
+              clearCustomProfileHighlight();
+              refreshSearchIfOpen();
             });
           }
           slider.addEventListener('input', function () {
@@ -428,7 +771,8 @@
             R.state.setSourceWeight(src.id, nw);
             updateProfilePill();
             syncRowUI(nw);
-            renderProfileButtonsActive();
+            clearCustomProfileHighlight();
+            refreshSearchIfOpen();
           });
 
           srcHost.appendChild(row);
@@ -437,9 +781,8 @@
     }
   }
 
-  function renderProfileButtonsActive() {
-    var curProf = R.state.get('profileId');
-    if (curProf === 'custom') {
+  function clearCustomProfileHighlight() {
+    if (R.state.get('profileId') === 'custom') {
       var pills = document.querySelectorAll('#profilePills .profile-pill');
       for (var j = 0; j < pills.length; j++) pills[j].classList.remove('active');
     }
@@ -472,7 +815,7 @@
             return;
           }
           closeModals();
-          UI.navigate(bm.pid, bm.anchor);
+          UI.navigate(bm.pid, bm.anchor, { newTab: true, pin: true });
         });
         host.appendChild(row);
       })(i, list[i]);
@@ -503,7 +846,7 @@
   }
 
   function closeModals() {
-    ['searchModal', 'priorityModal', 'bookmarksModal', 'settingsModal'].forEach(function (id) {
+    ['priorityModal', 'bookmarksModal', 'settingsModal'].forEach(function (id) {
       var el = document.getElementById(id);
       if (el) el.hidden = true;
     });
@@ -519,24 +862,43 @@
     document.getElementById('btnHome').addEventListener('click', function () {
       UI.navigate(R.meta.home || 0, '');
     });
-    document.getElementById('btnOpenSearch').addEventListener('click', UI.openSearch);
+    document.getElementById('activeProfilePill').addEventListener('click', function (e) {
+      e.stopPropagation();
+      hideSearchPopover();
+      closeModals();
+      renderPriorityModal();
+      document.getElementById('priorityModal').hidden = false;
+    });
     document.getElementById('btnOpenPriority').addEventListener('click', function () {
+      hideSearchPopover();
       closeModals();
       renderPriorityModal();
       document.getElementById('priorityModal').hidden = false;
     });
     document.getElementById('btnBookmarks').addEventListener('click', function () {
+      hideSearchPopover();
       closeModals();
       renderBookmarks();
       document.getElementById('bookmarksModal').hidden = false;
     });
     document.getElementById('btnSettings').addEventListener('click', function () {
+      hideSearchPopover();
       closeModals();
       syncSettingsUI();
       document.getElementById('settingsModal').hidden = false;
     });
     document.getElementById('btnToggleSplit').addEventListener('click', function () {
-      UI.setSplitVisible(!_splitVisible);
+      if (_splitVisible) {
+        UI.closeGroup('secondary');
+      } else {
+        UI.setSplitVisible(true);
+        if (!_groups.secondary.tabs.length) {
+          var pTab = getTab('primary');
+          if (pTab) {
+            UI.navigate(pTab.pid, pTab.anchor, { split: true, pin: true });
+          }
+        }
+      }
     });
     document.getElementById('btnToggleNav').addEventListener('click', function () {
       if (global.innerWidth <= 860) {
@@ -566,14 +928,124 @@
       }
     });
 
+    // Pane click activates editor group
+    document.getElementById('panePrimary').addEventListener('mousedown', function () {
+      if (_activePane !== 'primary') UI.setActivePane('primary');
+    });
+    document.getElementById('paneSecondary').addEventListener('mousedown', function () {
+      if (_activePane !== 'secondary') UI.setActivePane('secondary');
+    });
+
+    // Tabbar empty-area drag-and-drop
+    ['primary', 'secondary'].forEach(function (pn) {
+      var bar = document.getElementById(pn === 'secondary' ? 'secondaryTabs' : 'primaryTabs');
+      if (!bar) return;
+      bar.addEventListener('dragover', function (e) {
+        if (!_dragPayload) return;
+        e.preventDefault();
+        bar.classList.add('drag-target');
+      });
+      bar.addEventListener('dragleave', function () {
+        bar.classList.remove('drag-target');
+      });
+      bar.addEventListener('drop', function (e) {
+        if (!_dragPayload) return;
+        e.preventDefault();
+        e.stopPropagation();
+        bar.classList.remove('drag-target');
+        handleDropOnTabBar(_dragPayload, pn, null);
+      });
+    });
+
+    // Panes drop overlay for dragging TOC / Tab / Search hit directly to split
+    var panesEl = document.getElementById('panesContainer');
+    var dropOverlay = document.getElementById('dropOverlay');
+    var leftZone = dropOverlay.querySelector('.drop-left');
+    var rightZone = dropOverlay.querySelector('.drop-right');
+
+    panesEl.addEventListener('dragover', function (e) {
+      if (!_dragPayload) return;
+      if (e.target && e.target.closest('.tabbar')) {
+        dropOverlay.hidden = true;
+        return;
+      }
+      e.preventDefault();
+      dropOverlay.hidden = false;
+      var rect = panesEl.getBoundingClientRect();
+      var onRight = e.clientX >= rect.left + rect.width * 0.55;
+      leftZone.classList.toggle('drag-active', !onRight);
+      rightZone.classList.toggle('drag-active', onRight);
+    });
+
+    dropOverlay.addEventListener('dragover', function (e) {
+      if (!_dragPayload) return;
+      e.preventDefault();
+      var rect = panesEl.getBoundingClientRect();
+      var onRight = e.clientX >= rect.left + rect.width * 0.55;
+      leftZone.classList.toggle('drag-active', !onRight);
+      rightZone.classList.toggle('drag-active', onRight);
+    });
+
+    dropOverlay.addEventListener('drop', function (e) {
+      if (!_dragPayload) return;
+      e.preventDefault();
+      e.stopPropagation();
+      var rect = panesEl.getBoundingClientRect();
+      var onRight = e.clientX >= rect.left + rect.width * 0.55;
+      var p = _dragPayload;
+      clearDragState();
+      handleDropOnPane(p, onRight ? 'secondary' : 'primary', null);
+    });
+
+    document.addEventListener('dragend', clearDragState);
+
+    // Split pane divider resize
+    var paneDiv = document.getElementById('paneDivider');
+    var splitDrag = null;
+    if (paneDiv) {
+      paneDiv.addEventListener('pointerdown', function (e) {
+        var rect = panesEl.getBoundingClientRect();
+        splitDrag = { left: rect.left, width: rect.width };
+        paneDiv.classList.add('dragging');
+        document.body.classList.add('resizing');
+        try { paneDiv.setPointerCapture(e.pointerId); } catch (err) {}
+      });
+      paneDiv.addEventListener('pointermove', function (e) {
+        if (!splitDrag || !splitDrag.width) return;
+        _splitRatio = ((e.clientX - splitDrag.left) / splitDrag.width) * 100;
+        applySplitRatio();
+      });
+      var endSplitDrag = function () {
+        if (!splitDrag) return;
+        splitDrag = null;
+        paneDiv.classList.remove('dragging');
+        document.body.classList.remove('resizing');
+      };
+      paneDiv.addEventListener('pointerup', endSplitDrag);
+      paneDiv.addEventListener('pointercancel', endSplitDrag);
+      paneDiv.addEventListener('dblclick', function () {
+        _splitRatio = 50;
+        applySplitRatio();
+      });
+    }
+
     // TOC filter & expand
     var tocInput = document.getElementById('tocFilterInput');
     tocInput.addEventListener('input', function () { R.toc.filter(tocInput.value); });
     document.getElementById('btnTocExpand').addEventListener('click', R.toc.toggleExpandTop);
 
-    // Search modal events
+    // Direct topbar search input & popover
     var sInput = document.getElementById('searchInput');
-    sInput.addEventListener('input', function () { triggerSearch(false); });
+    sInput.addEventListener('focus', function () {
+      closeModals();
+      showSearchPopover();
+      triggerSearch(true);
+    });
+    sInput.addEventListener('input', function () {
+      var pop = document.getElementById('searchPopover');
+      if (pop && pop.hidden) showSearchPopover();
+      triggerSearch(false);
+    });
     sInput.addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();
@@ -594,10 +1066,15 @@
         } else {
           triggerSearch(true);
         }
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        hideSearchPopover();
+        sInput.blur();
       }
     });
 
-    document.getElementById('searchResults').addEventListener('click', function (e) {
+    var srEl = document.getElementById('searchResults');
+    srEl.addEventListener('click', function (e) {
       var card = e.target.closest('.hit-card');
       if (!card) return;
       var idx = Number(card.getAttribute('data-idx'));
@@ -605,13 +1082,36 @@
       else if (e.target.closest('.act-split')) openSearchHit(idx, { split: true });
       else openSearchHit(idx, { newTab: e.ctrlKey || e.metaKey, split: e.shiftKey });
     });
+    srEl.addEventListener('dragstart', function (e) {
+      var card = e.target.closest('.hit-card');
+      if (!card) return;
+      var h = _searchResults[Number(card.getAttribute('data-idx'))];
+      if (!h) return;
+      var q = (sInput.value || '').trim();
+      UI.beginDrag(e, {
+        kind: 'search',
+        pid: h.pid,
+        anchor: h.anchor || '',
+        title: h.title,
+        terms: q ? q.split(/\s+/).filter(Boolean) : null
+      }, card);
+    });
 
     document.getElementById('btnClearSearch').addEventListener('click', function () {
       sInput.value = '';
       triggerSearch(false);
       sInput.focus();
     });
-    document.getElementById('btnCloseSearch').addEventListener('click', closeModals);
+
+    // Click outside searchWrap closes popover
+    document.addEventListener('mousedown', function (e) {
+      var pop = document.getElementById('searchPopover');
+      var wrap = document.getElementById('searchWrap');
+      if (pop && !pop.hidden && wrap && !wrap.contains(e.target)) {
+        hideSearchPopover();
+      }
+    });
+
     document.getElementById('btnClosePriority').addEventListener('click', closeModals);
     document.getElementById('btnCloseBookmarks').addEventListener('click', closeModals);
     document.getElementById('btnCloseSettings').addEventListener('click', closeModals);
@@ -620,11 +1120,11 @@
       R.state.applyProfile(defId);
       updateProfilePill();
       renderPriorityModal();
+      refreshSearchIfOpen();
       R.showToast('已重置为默认优先级');
     });
 
-    // Backdrop click closes modals
-    ['searchModal', 'priorityModal', 'bookmarksModal', 'settingsModal'].forEach(function (id) {
+    ['priorityModal', 'bookmarksModal', 'settingsModal'].forEach(function (id) {
       document.getElementById(id).addEventListener('click', function (e) {
         if (e.target === this) closeModals();
       });
@@ -739,6 +1239,7 @@
         }
         tocInput.focus();
       } else if (e.key === 'Escape') {
+        hideSearchPopover();
         closeModals();
         UI.closeMobileNav();
       }

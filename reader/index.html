@@ -30,12 +30,29 @@
       </button>
     </div>
 
-    <button class="search-trigger" id="btnOpenSearch" title="全局搜索 (Ctrl+K 或 /)">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
-      <span class="st-text">搜索规则、法术、怪物、关键词…</span>
-      <span class="st-profile" id="activeProfilePill">默认</span>
-      <kbd>Ctrl+K</kbd>
-    </button>
+    <div class="search-wrap" id="searchWrap">
+      <div class="search-box" id="searchBox">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
+        <input id="searchInput" type="search" placeholder="搜索规则、法术、怪物、关键词…" autocomplete="off">
+        <button class="mini-btn" id="btnClearSearch" title="清空" hidden>✕</button>
+        <span class="st-profile" id="activeProfilePill" title="点击配置来源优先级">默认</span>
+        <kbd class="hide-sm">/</kbd>
+      </div>
+      <div class="search-popover" id="searchPopover" hidden role="dialog" aria-label="全局检索">
+        <div class="search-toolbar">
+          <div class="scope-chips" id="scopeChips"></div>
+          <div class="search-meta" id="searchStatus">输入关键词即时检索</div>
+        </div>
+        <div class="muted-banner" id="mutedBanner" hidden></div>
+        <div class="search-results" id="searchResults"></div>
+        <div class="search-footer">
+          <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
+          <span><kbd>Enter</kbd> 打开</span>
+          <span><kbd>Ctrl+Enter</kbd> 新标签</span>
+          <span><kbd>Shift+Enter</kbd> 或拖到右侧分屏</span>
+        </div>
+      </div>
+    </div>
 
     <div class="tb-right">
       <button class="pill-btn" id="btnOpenPriority" title="来源优先级设置">
@@ -74,9 +91,9 @@
     <div class="split-handle" id="splitHandle" title="拖动调整目录栏宽度；双击复位"></div>
 
     <section class="reader-stage">
-      <div class="tabbar" id="tabBar"></div>
       <div class="panes" id="panesContainer">
         <article class="reader-pane active-pane" id="panePrimary" data-pane="primary">
+          <div class="tabbar" id="primaryTabs" data-pane="primary"></div>
           <div class="pane-head" id="primaryHead"></div>
           <div class="pane-scroll" id="primaryScroll">
             <div class="doc-wrap">
@@ -86,19 +103,25 @@
             </div>
           </div>
         </article>
+        <div class="pane-divider" id="paneDivider" title="拖动调整左右分屏比例；双击复位" hidden></div>
         <article class="reader-pane split-pane" id="paneSecondary" data-pane="secondary" hidden>
+          <div class="tabbar" id="secondaryTabs" data-pane="secondary"></div>
           <div class="pane-head" id="secondaryHead"></div>
           <div class="pane-scroll" id="secondaryScroll">
             <div class="doc-wrap">
               <div class="doc-body" id="secondaryBody">
                 <div class="empty-split">
                   <p>分屏对照区</p>
-                  <p class="muted">按住 <kbd>Shift</kbd> 点击目录或正文链接，或在搜索结果中点“分屏”即可在此打开第二页。</p>
+                  <p class="muted">可将左侧目录、标签页或搜索结果直接拖到右侧分屏对比。</p>
                 </div>
               </div>
             </div>
           </div>
         </article>
+        <div class="drop-overlay" id="dropOverlay" hidden>
+          <div class="drop-zone drop-left" data-zone="left"><span>在当前栏打开</span></div>
+          <div class="drop-zone drop-right" data-zone="right"><span>松开以在右侧分屏对比</span></div>
+        </div>
       </div>
     </section>
 
@@ -109,30 +132,6 @@
       </div>
       <div class="outline-list" id="outlineList"></div>
     </aside>
-  </div>
-
-  <!-- Search Command Palette Modal -->
-  <div class="modal-backdrop" id="searchModal" hidden>
-    <div class="modal-dialog search-dialog" role="dialog" aria-label="全局检索">
-      <div class="search-input-row">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.2" y2="16.2"/></svg>
-        <input id="searchInput" type="search" placeholder="输入关键词搜索（空格表 AND，如：免疫 心灵 / Blink / 圣武士）" autocomplete="off">
-        <button class="mini-btn" id="btnClearSearch" title="清空">✕</button>
-        <button class="mini-btn" id="btnCloseSearch" title="关闭 (Esc)">Esc</button>
-      </div>
-      <div class="search-toolbar">
-        <div class="scope-chips" id="scopeChips"></div>
-        <div class="search-meta" id="searchStatus">输入关键词即时检索词条与全文</div>
-      </div>
-      <div class="muted-banner" id="mutedBanner" hidden></div>
-      <div class="search-results" id="searchResults"></div>
-      <div class="search-footer">
-        <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>
-        <span><kbd>Enter</kbd> 打开</span>
-        <span><kbd>Ctrl+Enter</kbd> 新标签</span>
-        <span><kbd>Shift+Enter</kbd> 分屏打开</span>
-      </div>
-    </div>
   </div>
 
   <!-- Source Priority Modal -->
