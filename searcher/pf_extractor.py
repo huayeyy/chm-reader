@@ -50,7 +50,18 @@ RE_ITEM_CL = re.compile(r"(?:^|[\s；;，,])(?:施法者等级|CL|cl)\s*(?:[：:
 RE_ITEM_SLOT = re.compile(r"(?:^|[\s；;，,])(?:装备位置|栏位|位置|槽位)\s*(?:[：:]|\s+\S)")
 RE_ITEM_PRICE = re.compile(r"(?:^|[\s；;，,])(?:价格|市场价|市价|价值|费用|加值)\s*(?:[：:]\s*\S|\s*(?:[\d+—\-–]|无|特殊))")
 RE_ITEM_WEIGHT = re.compile(r"(?:^|[\s；;，,])重量\s*(?:[：:]|\s*(?:[\d—\-–]|无|极轻|可忽略))")
-RE_ITEM_CRAFT_END = re.compile(r"^(?:制造条件|制造需求|制造要求|制造成本|制造花费|花费|需求|破坏|摧毁|毁灭)\s*[：:\s]")
+RE_ITEM_CRAFT_REQ = re.compile(r"^(?:制造条件|制造需求|制造要求|需求)\s*[：:\s]")
+RE_ITEM_CRAFT_COST = re.compile(r"^(?:制造成本|制造花费|花费|成本|正常物品)\s*[：:\s]")
+RE_ITEM_CRAFT_ANY = re.compile(r"^(?:制造条件|制造需求|制造要求|制造成本|制造花费|花费|需求|成本|正常物品|破坏|摧毁|毁灭)\s*[：:\s]")
+RE_TRAILING_META_BREAK = re.compile(r"^(?:https?://|译注|边栏|引用|表\s*[：:]|表格\s*[：:]|—{3,}|-{3,})", re.I)
+
+# Drug / Poison item stat signatures (e.g. "类型：摄入或吸入毒品", "成瘾性：...", "价格：...", "效果：...")
+RE_DRUG_TYPE_LINE = re.compile(r"^类型\s*[：:]\s*\S")
+RE_DRUG_FIELD = re.compile(
+    r"^(?:类型|成瘾性|价格|豁免|起效|发作|频率|效果|主要效果|次要效果|伤害|治愈|解毒|制造DC|制作DC)\s*[：:]"
+)
+# Mythic spell signature ("来源：超越之障（UC）")
+RE_MYTHIC_SPELL_SRC = re.compile(r"^来源\s*[：:]\s*\S+.*[（(][A-Za-z0-9\s]{2,10}[）)]")
 
 # Generic section banner titles that should not themselves be treated as an item
 GENERIC_BANNERS = frozenset({
@@ -441,6 +452,9 @@ def _detect_spell_start(lines: list[Line], idx: int, is_spell_page: bool) -> str
     # Without spell-* anchor: require strict 学派 line + at least 2 spell stat fields
     if RE_SPELL_SCHOOL.match(first_txt) and spell_field_hits >= 2:
         return ""
+    # Mythic spell variant on spell pages: Title followed directly by "来源：原法术名（CRB/UC/...）"
+    if is_spell_page and RE_MYTHIC_SPELL_SRC.match(look[0][1].text):
+        return ""
     return None
 
 
@@ -498,6 +512,35 @@ def _detect_item_start(lines: list[Line], idx: int) -> bool:
     return False
 
 
+def _detect_drug_or_poison_start(lines: list[Line], idx: int) -> bool:
+    """Detect PF drugs and poisons (类型 + 成瘾性/豁免/起效/频率/效果/伤害/治愈/价格)."""
+    ln = lines[idx]
+    is_styled = _is_candidate_title(ln, allow_plain=False)
+    if not is_styled and not _is_candidate_title(ln, allow_plain=True):
+        return False
+    zh, _en = split_pf_title(ln.text)
+    if zh in GENERIC_BANNERS or ln.text in GENERIC_BANNERS:
+        return False
+
+    look = _next_content_lines(lines, idx + 1, 7)
+    if not look:
+        return False
+    if look[0][1].in_table and look[0][1].table_cols >= 2:
+        return False
+    if not RE_DRUG_TYPE_LINE.match(look[0][1].text):
+        return False
+
+    field_names: set[str] = set()
+    for _, cln in look[1:7]:
+        if cln.in_table and cln.table_cols >= 2:
+            break
+        m = RE_DRUG_FIELD.match(cln.text)
+        if m:
+            field_names.add(m.group(0).rstrip("：:"))
+    # Require at least 2 drug/poison stat lines in addition to 类型
+    return len(field_names) >= 2
+
+
 def _detect_feat_start(lines: list[Line], idx: int) -> str | None:
     ln = lines[idx]
     if ln.in_table and ln.table_cols >= 2:
@@ -510,22 +553,69 @@ def _detect_feat_start(lines: list[Line], idx: int) -> str | None:
     return feat_anc
 
 
+def _looks_like_new_section_heading(ln: Line) -> bool:
+    t = ln.text
+    if not t:
+        return False
+    if RE_TRAILING_META_BREAK.match(t):
+        return True
+    if ln.heading_level > 0:
+        return True
+    if ln.all_bold and len(t) <= 60 and not RE_ITEM_CRAFT_ANY.match(t) and t[-1] not in "。！？.":
+        return True
+    # Plain-text bilingual title like "邪魔之种 (Deamon Seed)" or "狂舞 [战斗专长] Dervish Dance"
+    if len(t) <= 75 and not RE_STAT_LABEL_START.match(t) and t[-1] not in "。！？；;.":
+        zh, en = split_pf_title(t)
+        if zh and en and len(zh) <= 24:
+            return True
+    return False
+
+
 def _trim_entry_lines(seg: list[Line], entry_type: str) -> list[Line]:
-    """Trim trailing headers, dividers, or post-entry summary tables from an entry slice."""
+    """Trim trailing headers, dividers, or post-entry sections/tables from an entry slice."""
     end = len(seg)
-    # If an entry has already emitted body lines or craft-cost lines and then hits a
-    # multi-column summary table or major h1/h2 heading, stop before that boundary.
-    seen_craft_end = False
+    seen_body = False
+    seen_craft_req = False
+    seen_craft_cost = False
     for i in range(1, len(seg)):
         ln = seg[i]
         if i >= 2 and ln.heading_level in (1, 2):
             end = i
             break
-        if entry_type == "item" and RE_ITEM_CRAFT_END.match(ln.text):
-            seen_craft_end = True
-        elif seen_craft_end and ln.in_table and ln.table_cols >= 2:
-            end = i
-            break
+        if entry_type == "item":
+            txt = ln.text
+            is_craft_cost = bool(RE_ITEM_CRAFT_COST.match(txt))
+            is_craft_req = bool(RE_ITEM_CRAFT_REQ.match(txt))
+            is_craft_any = bool(RE_ITEM_CRAFT_ANY.match(txt))
+
+            if seen_body and seen_craft_cost:
+                # After body + 制造成本/花费, only keep immediately adjacent craft lines (e.g. 制造条件)
+                if not is_craft_any:
+                    end = i
+                    break
+            elif seen_body and seen_craft_req and not is_craft_any:
+                # After body + 制造条件 without 制造成本, break on table/URL/new heading/bilingual title
+                if (ln.in_table and ln.table_cols >= 2) or _looks_like_new_section_heading(ln):
+                    end = i
+                    break
+
+            if is_craft_cost:
+                seen_craft_cost = True
+            elif is_craft_req:
+                seen_craft_req = True
+            elif (
+                not ln.is_hr
+                and txt
+                and not RE_ITEM_LINE_START.match(txt)
+                and not RE_SOURCE_NOTE.match(txt)
+                and not re.match(r"^(?:描述|说明|简介|—+描述—+)\s*[：:]?$", txt)
+            ):
+                seen_body = True
+        elif entry_type == "spell":
+            # Stop spell if a standalone multi-column summary table starts with "表：..." after body
+            if i >= 5 and RE_TRAILING_META_BREAK.match(ln.text) and ln.text.startswith(("http://", "https://")):
+                end = i
+                break
 
     trimmed = seg[:end]
     # Trim trailing blank / hr lines and standalone bold banner lines right before next entry
@@ -612,7 +702,7 @@ def extract_pf_entries(
     """Extract all structured entries (spell, item, feat) plus page fallback from one PF page."""
     lines = html_to_lines(html_str)
     hhk_by_anchor = hhk_by_anchor or {}
-    is_spell_page = ("法术" in page_group) or ("法术" in page_title)
+    is_spell_page = ("法术" in page_group) or ("法术" in page_title) or ("神话冒险" in page_title)
 
     # Pass 1: find all structured entry start positions
     starts: list[tuple[int, str, str]] = []  # (line_idx, entry_type, anchor)
@@ -623,7 +713,7 @@ def extract_pf_entries(
             starts.append((i, "spell", sp_anc))
             i += 1
             continue
-        if _detect_item_start(lines, i):
+        if _detect_item_start(lines, i) or _detect_drug_or_poison_start(lines, i):
             anc = lines[i].anchors[0] if lines[i].anchors else ""
             starts.append((i, "item", anc))
             i += 1

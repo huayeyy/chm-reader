@@ -419,6 +419,10 @@ def _score_title_match(row: sqlite3.Row, q_norm: str, q_terms_norm: list[str]) -
 
 
 def _source_tie_multiplier(page_group: str) -> float:
+    if "PZO1110" in page_group or "核心规则书" in page_group:
+        return 1.09
+    if "神话冒险" in page_group:
+        return 1.01
     if "核心书籍" in page_group:
         return 1.06
     if page_group.startswith("按类别"):

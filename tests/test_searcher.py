@@ -52,6 +52,31 @@ SAMPLE_FEAT_PAGE = """
 """
 
 
+SAMPLE_ITEM_FOLLOWED_BY_DRUG_AND_SECTION = """
+<p><b>【PFS】末日荒原之烛 (Candle of Abaddon)</b><br>
+灵氲：强烈死灵系[邪恶]；施法者等级：13级<br>
+栏位：无；价格：9,000GP；重量：1磅<br>
+描述：<br>
+由一种淡色乳绿的蜡制成了一群尖叫灵魂形状。<br>
+制造条件：制造奇物，亵渎术<br>
+制造成本：4,500GP<br><br>
+<b>邪魔之种 (Deamon Seed)</b><br>
+类型：摄入或吸入毒品<br>
+成瘾性：高级 (major)，强韧DC 20<br>
+价格：1,000 GP<br>
+效果：1小时，对豁免和技能检定+1d4点亵渎加值。<br>
+伤害：15%几率持续1小时目盲。<br>
+虽然大多常被邪魔所使用，但这种被称为邪魔之种的魔法毒品已经在跨位面的一个集市被发现了。</p>
+<p><b>小型人偶（Poppet, Small）</b><br>
+灵氲：微弱变化系；施法者等级：1<br>
+价格：220gp；重量：5磅<br>
+这是一只小型构装人偶。<br>
+制造成本：110gp<br>
+<b>人偶变体（Poppet Variants）</b><br>
+以下是一些可选变体规则。</p>
+"""
+
+
 class TestPFExtractor(unittest.TestCase):
     def test_split_pf_title_variants(self):
         self.assertEqual(split_pf_title("挥发蒸馏丸VOLATILE VAPORIZER"), ("挥发蒸馏丸", "VOLATILE VAPORIZER"))
@@ -93,6 +118,23 @@ class TestPFExtractor(unittest.TestCase):
         )
         items = [e for e in entries if e["type"] == "item"]
         self.assertEqual([i["name_zh"] for i in items], ["嗜血", "无处藏身护符"])
+
+    def test_post_craft_boundary_and_drug_extraction(self):
+        entries = extract_pf_entries(
+            pid=545,
+            html_str=SAMPLE_ITEM_FOLLOWED_BY_DRUG_AND_SECTION,
+            page_title="新物品",
+            page_group="按书目 / 核心书籍（Core Books） / 位面冒险 / 新物品",
+            source_name="按书目",
+        )
+        items = [e for e in entries if e["type"] == "item"]
+        self.assertEqual([i["name_zh"] for i in items], ["末日荒原之烛", "邪魔之种", "小型人偶"])
+        self.assertNotIn("邪魔之种", items[0]["body"])
+        self.assertTrue(items[0]["body"].endswith("制造成本：4,500GP"))
+        self.assertIn("类型：摄入或吸入毒品", items[1]["body"])
+        self.assertNotIn("小型人偶", items[1]["body"])
+        self.assertNotIn("人偶变体", items[2]["body"])
+        self.assertTrue(items[2]["body"].endswith("制造成本：110gp"))
 
     def test_extract_spells_and_feats(self):
         sp_entries = extract_pf_entries(
