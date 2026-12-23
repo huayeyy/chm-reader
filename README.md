@@ -1,8 +1,9 @@
 # CHM Modern Web Reader (`chm-reader`)
 
-把传统 `.chm` 跑团规则书打包成**双协议纯静态现代网页阅读器**（一书一包、零后端依赖）：
+把传统 `.chm` 跑团规则书打包成**双协议纯静态现代网页阅读器**（一书一包、零后端依赖），并提供 **PF 外部搜索入口（CLI + HTTP API）**：
 - **PC 本地即开**：群友解压后直接双击 `index.html` 或 `打开阅读器.bat`（`file://` 协议全功能可用，无跨域限制）。
 - **手机与离线**：同一份产物部署到任意静态托管（Cloudflare Pages / EdgeOne Pages / GitHub Pages）即可手机浏览器秒开，支持 PWA 整书离线缓存。
+- **外部查词入口（PF）**：将 Pathfinder 规则书拆分为独立法术/物品/专长词条，通过命令行或 HTTP API 直接返回纯文本详情，方便接入骰娘、聊天机器人或脚本。
 
 ## 目录结构
 
@@ -55,28 +56,77 @@ python build.py book.chm --preset presets\dnd5e.json -o out\book_reader
 
 ## PF 外部搜索入口（CLI + HTTP API）
 
-基于 SQLite FTS5（CJK 双字切词），将 Pathfinder 规则书拆分为独立 **法术 / 物品 / 专长 / 规则页** 词条，默认优先返回法术与物品详情纯文本：
+基于 SQLite FTS5（CJK 双字切词 + 中英文精确/前缀索引），将 Pathfinder 规则书拆分为独立 **法术 / 物品 / 专长 / 规则页** 词条并自动跳过价格总表/列表页干扰，默认**优先返回法术与物品详情纯文本**。
+
+### 1. 构建索引
+
+支持直接读取已构建的 `*_reader` 目录，或直接传入原始 `.chm` / 解包目录（产物默认写入 `out/pf_search.db`）：
 
 ```bat
-:: 1. 构建索引（支持已生成的 *_reader 目录，也支持直接传入 .chm）
+:: 从已构建的阅读器目录建库（推荐，约 8 秒）
 python search.py index out\Pathfinder.v3.1.0.SC_reader -o out\pf_search.db
-:: 或直接从原始 CHM 构建：
-python search.py index "C:\Users\Administrator\Desktop\trpg\_归类整理\规则书\pf\Pathfinder.v3.1.0.SC.chm" -o out\pf_search.db
 
-:: 2. 命令行查词（默认输出排名第 1 的纯文本详情）
+:: 或直接从 .chm 建库
+python search.py index Pathfinder.v3.1.0.SC.chm -o out\pf_search.db
+
+:: 查看索引统计
+python search.py stats
+```
+
+### 2. 命令行查词
+
+```bat
+:: 简写直接查（默认输出排名第 1 的纯文本详情）
 python search.py 挥发蒸馏丸
-python search.py query 火球术 --meta --candidates
-python search.py query 火球 --list -n 5
-python search.py query 猛力攻击 --type feat
+python search.py volatile vaporizer
+python search.py 药水化为蒸汽
 
-:: 3. 启动 HTTP API 服务（默认 127.0.0.1:8765，需外部访问可加 --host 0.0.0.0）
+:: 常用参数
+python search.py query 火球术 --meta --candidates   # 附加出处与其他相关候选
+python search.py query 火球 --list -n 5             # 仅列出前 5 条标题与出处
+python search.py query 猛力攻击 --type feat          # 限定词条类型（spell/item/feat/page/all）
+python search.py query 挥发蒸馏丸 --json             # 输出结构化 JSON
+```
+
+返回示例（`python search.py 挥发蒸馏丸`）：
+
+```text
+挥发蒸馏丸VOLATILE VAPORIZER
+灵氲：微弱变化系 施法者等级：4
+价格：1环-2200gp 2环-3000gp 3环-3800gp 重量：-
+配套的石灰绿药丸不能食用，不过可以将药水化为蒸汽，以供多人使用。……
+制造条件：制造奇物、炼金反刍alchemical allocation（APG）
+制造成本：1环-1100gp 2环-1500gp 3环-1900gp
+```
+
+### 3. HTTP API 服务
+
+```bat
+:: 默认监听 127.0.0.1:8765（需局域网或外部访问时加 --host 0.0.0.0）
 python search.py serve --port 8765
 ```
 
-HTTP 接口：
-- `GET /search?q=挥发蒸馏丸`（或 `/api/search`）：默认返回 `text/plain; charset=utf-8` 纯文本详情。
-- 可选参数：`type=auto|spell|item|feat|page|all`、`limit=1..20`、`mode=detail|list`、`meta=1`、`candidates=1`、`max_chars=0`、`format=text|json`。
-- `GET /health`：查看索引统计与状态。
+- **搜索接口**：`GET /search?q=<关键词>`（别名 `/api/search`、`/q`），默认返回 `text/plain; charset=utf-8` 纯文本，已开启 CORS。
+- **状态接口**：`GET /health`（默认 JSON，`?format=text` 返回单行纯文本）。
+
+| 参数 | 默认值 | 说明 |
+| --- | --- | --- |
+| `q` | 必填 | 查询词（中文名、英文名或正文片段） |
+| `type` | `auto` | `auto`（优先法术/物品）\| `spell` \| `item` \| `feat` \| `page` \| `all`（支持逗号多选如 `spell,item`） |
+| `limit` | `1` | 返回条数（`1..20`） |
+| `mode` | `detail` | `detail`（完整纯文本）\| `list`（紧凑候选列表） |
+| `format` | `text` | `text`（纯文本）\| `json`（含类型、出处、得分的结构化结果） |
+| `meta` | `0` | `1` 时在正文末尾附加 `[类型 \| 来源]` |
+| `candidates` | `0` | `1` 时在末尾附加其他相关候选词条 |
+| `max_chars` | `0` | 单条最大字符数（`0` 不截断，适合聊天窗口限长场景） |
+
+调用示例：
+
+```bash
+curl -G "http://127.0.0.1:8765/search" --data-urlencode "q=挥发蒸馏丸"
+curl -G "http://127.0.0.1:8765/search" --data-urlencode "q=火球" -d "mode=list&limit=5"
+curl "http://127.0.0.1:8765/health?format=text"
+```
 
 ## 测试
 
