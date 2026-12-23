@@ -76,16 +76,18 @@ python search.py stats
 ### 2. 命令行查词
 
 ```bat
-:: 简写直接查（默认输出排名第 1 的纯文本详情）
+:: 简写直接查（精确/唯一命中直接展开纯文本详情；模糊多候选自动返回防刷屏列表，重名时动态补英文/书名消歧）
 python search.py 挥发蒸馏丸
 python search.py volatile vaporizer
 python search.py 药水化为蒸汽
+python search.py 火球                           # 多候选防刷屏列表
 
 :: 常用参数
-python search.py query 火球术 --meta --candidates   # 附加出处与其他相关候选
-python search.py query 火球 --list -n 5             # 仅列出前 5 条标题与出处
-python search.py query 猛力攻击 --type feat          # 限定词条类型（spell/item/feat/page/all）
-python search.py query 挥发蒸馏丸 --json             # 输出结构化 JSON
+python search.py query 火球 --detail             # 强制展开排名第 1 条详情
+python search.py query 火球术 --meta             # 附加来源书目
+python search.py query 火球 --list -n 5          # 仅列出前 5 条候选（自动消歧）
+python search.py query 猛力攻击 --type feat       # 限定词条类型（spell/item/feat/page/all）
+python search.py query 挥发蒸馏丸 --json          # 输出结构化 JSON
 ```
 
 返回示例（`python search.py 挥发蒸馏丸`）：
@@ -114,7 +116,7 @@ python search.py serve --port 8765
 | `q` | 必填 | 查询词（中文名、英文名或正文片段） |
 | `type` | `auto` | `auto`（优先法术/物品）\| `spell` \| `item` \| `feat` \| `page` \| `all`（支持逗号多选如 `spell,item`） |
 | `limit` | `1` | 返回条数（`1..20`） |
-| `mode` | `detail` | `detail`（完整纯文本）\| `list`（紧凑候选列表） |
+| `mode` | `smart` | `smart`（精确/唯一展开详情，模糊多候选输出防刷屏列表，重名自动消歧）\| `detail`（强制展开）\| `list`（仅列表） |
 | `format` | `text` | `text`（纯文本）\| `json`（含类型、出处、得分的结构化结果） |
 | `meta` | `0` | `1` 时在正文末尾附加 `[类型 \| 来源]` |
 | `candidates` | `0` | `1` 时在末尾附加其他相关候选词条 |

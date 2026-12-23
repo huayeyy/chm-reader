@@ -651,26 +651,172 @@ class PFSearchEngine:
             con.close()
 
 
+def _short_book(page_group: str, page_title: str) -> str:
+    """Extract a concise book name (e.g. '极限装备', '核心规则书') for dynamic disambiguation."""
+    parts = [p.strip() for p in page_group.split("/") if p.strip()]
+    for p in parts:
+        if re.match(r"^PZO\d+\s+", p):
+            cleaned = re.sub(r"^PZO\d+\s+", "", p)
+            # Strip trailing English parenthetical: "极限装备（Ultimate Equipment）" -> "极限装备"
+            cleaned = re.sub(r"\s*[（(][A-Za-z0-9'\-’,\s:/&.+]+[）)]\s*$", "", cleaned).strip()
+            if cleaned:
+                return cleaned
+    for p in parts:
+        if p in ("按书目", "按类别", "核心书籍（Core Books）", "战役设定（Campaign Setting）", "玩者手册（Player Companion）", "其他（Misc）"):
+            continue
+        cleaned = re.sub(r"\s*[（(][A-Za-z0-9'\-’,\s:/&.+]+[）)]\s*$", "", p).strip()
+        if cleaned:
+            return cleaned
+    return page_title or "未知来源"
+
+
+def format_disambiguated_labels(
+    items: list[dict[str, Any]],
+    *,
+    context_items: list[dict[str, Any]] | None = None,
+) -> list[str]:
+    """Build compact '[类型] 名称' labels, adding English name or book only when names collide."""
+    pool = (context_items or []) + items
+    base_counts: dict[str, int] = {}
+    base_en_set: dict[str, set[str]] = {}
+    base_en_counts: dict[tuple[str, str], int] = {}
+    base_book_counts: dict[tuple[str, str], int] = {}
+
+    for h in pool:
+        base = h.get("name_zh") or h.get("title") or ""
+        bk = normalize_key(base)
+        ek = normalize_key(h.get("name_en") or "")
+        book = _short_book(h.get("page_group", ""), h.get("page_title", ""))
+        base_counts[bk] = base_counts.get(bk, 0) + 1
+        base_en_set.setdefault(bk, set()).add(ek)
+        base_en_counts[(bk, ek)] = base_en_counts.get((bk, ek), 0) + 1
+        base_book_counts[(bk, book)] = base_book_counts.get((bk, book), 0) + 1
+
+    labels: list[str] = []
+    for h in items:
+        base = h.get("name_zh") or h.get("title") or ""
+        bk = normalize_key(base)
+        en = (h.get("name_en") or "").strip()
+        ek = normalize_key(en)
+        book = _short_book(h.get("page_group", ""), h.get("page_title", ""))
+        prefix = f"[{h['type_label']}] "
+
+        if base_counts.get(bk, 0) <= 1:
+            labels.append(f"{prefix}{base}")
+            continue
+
+        # Collision: prefer English name if it actually differentiates colliding entries
+        distinct_ens = {x for x in base_en_set.get(bk, set()) if x}
+        if en and len(distinct_ens) > 1 and base_en_counts.get((bk, ek), 0) == 1:
+            labels.append(f"{prefix}{base}（{en}）")
+            continue
+
+        # Otherwise disambiguate with concise book name (and page_title if still colliding)
+        if base_book_counts.get((bk, book), 0) > 1 and h.get("page_title") and h["page_title"] != book:
+            labels.append(f"{prefix}{base}（{book}/{h['page_title']}）")
+        elif en and len(distinct_ens) > 1:
+            labels.append(f"{prefix}{base}（{en}，{book}）")
+        else:
+            labels.append(f"{prefix}{base}（{book}）")
+    return labels
+
+
+def _is_exact_hit(h: dict[str, Any]) -> bool:
+    return h.get("match_type") in ("精确匹配", "别名精确")
+
+
+def _select_candidate_pool(hits: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep title-matched candidates when available, dropping noisy body-only page hits."""
+    title_hits = [h for h in hits if h.get("match_type") != "正文命中"]
+    if title_hits:
+        return title_hits
+    # Body-only search: drop generic page fallback if structured entries already matched
+    structured = [h for h in hits if h.get("type") != "page"]
+    return structured if structured else hits
+
+
 def format_plain_text(
     query: str,
     hits: list[dict[str, Any]],
     *,
     limit: int = 1,
+    mode: str = "smart",
     show_meta: bool = False,
     show_candidates: bool = False,
     list_mode: bool = False,
     max_chars: int = 0,
+    max_list_items: int = 15,
 ) -> str:
-    """Format search results into clean plain text suitable for CLI, bots, and HTTP API."""
+    """Format search results into clean plain text suitable for CLI, bots, and HTTP API.
+
+    Modes:
+      - smart (default): expand detail when exact/unique/dominant match; otherwise output a
+        compact dynamically-disambiguated candidate list to avoid chat spam.
+      - detail: always expand full detail for top `limit` hits.
+      - list: always output a compact dynamically-disambiguated list.
+    """
     if not hits:
         return f"未找到与「{query}」相关的内容。"
 
-    if list_mode:
+    eff_mode = "list" if list_mode else (mode or "smart").strip().lower()
+    if eff_mode not in ("smart", "detail", "list"):
+        eff_mode = "smart"
+
+    if eff_mode == "list":
+        pool = _select_candidate_pool(hits)
+        shown = pool[:limit]
+        labels = format_disambiguated_labels(shown)
         lines = []
-        for idx, h in enumerate(hits[:limit], 1):
-            lines.append(f"{idx}. [{h['type_label']}] {h['title']} ({h['source']})")
+        for idx, (lbl, h) in enumerate(zip(labels, shown), 1):
+            if show_meta:
+                lines.append(f"{idx}. {lbl} ({h['source']})")
+            else:
+                lines.append(f"{idx}. {lbl}")
         return "\n".join(lines)
 
+    if eff_mode == "smart" and limit == 1:
+        pool = _select_candidate_pool(hits)
+        top = pool[0]
+
+        # Decide whether to expand detail directly or return an anti-spam candidate list
+        should_expand = False
+        if len(pool) == 1:
+            should_expand = True
+        elif _is_exact_hit(top):
+            should_expand = True
+        elif top.get("match_type") == "正文命中":
+            # Body-only search (e.g. searching by effect description): expand if top clearly leads
+            second = pool[1]
+            if top["score"] >= second["score"] * 1.4 or (second["type"] == "page" and second["pid"] == top["pid"]):
+                should_expand = True
+
+        if not should_expand:
+            shown = pool[:max_list_items]
+            labels = format_disambiguated_labels(shown)
+            total_note = f"{len(pool)}+" if len(pool) >= max_list_items else str(len(pool))
+            lines = [f"查到 {total_note} 个相关词条（请输入更精确的名称查看详情）："]
+            for idx, (lbl, h) in enumerate(zip(labels, shown), 1):
+                if show_meta:
+                    lines.append(f"{idx}. {lbl} ({h['source']})")
+                else:
+                    lines.append(f"{idx}. {lbl}")
+            return "\n".join(lines)
+
+        # Expand top hit detail; append compact dynamically-disambiguated related items if other strong title hits exist
+        body = top["body"]
+        if max_chars > 0 and len(body) > max_chars:
+            body = body[:max_chars].rstrip() + "……（下略）"
+        if show_meta:
+            body = f"{body}\n[{top['type_label']} | 来源：{top['source']}]"
+
+        other_title_hits = [h for h in pool[1:] if h.get("match_type") != "正文命中"]
+        if other_title_hits and (show_candidates or _is_exact_hit(top)):
+            others = other_title_hits[:5]
+            other_labels = format_disambiguated_labels(others, context_items=[top])
+            body += "\n\n其他相关：" + "、".join(other_labels)
+        return body
+
+    # Explicit detail mode (or limit > 1)
     shown = hits[:limit]
     blocks: list[str] = []
     for h in shown:
@@ -683,7 +829,8 @@ def format_plain_text(
 
     out = "\n\n---\n\n".join(blocks)
     if show_candidates and len(hits) > len(shown):
-        others = hits[len(shown) : len(shown) + 5]
-        cand_str = "、".join(f"[{o['type_label']}]{o['name_zh'] or o['title']}" for o in others)
-        out += f"\n\n其他相关：{cand_str}"
+        others = [h for h in hits[len(shown) :] if h.get("match_type") != "正文命中"][:5]
+        if others:
+            other_labels = format_disambiguated_labels(others, context_items=shown)
+            out += "\n\n其他相关：" + "、".join(other_labels)
     return out

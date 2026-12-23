@@ -11,7 +11,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import urlopen
 
-from searcher.db import PFSearchEngine, build_pf_index, format_plain_text
+from searcher.db import PFSearchEngine, build_pf_index, format_disambiguated_labels, format_plain_text
 from searcher.pf_extractor import extract_pf_entries, split_pf_title
 from searcher.server import create_server
 
@@ -229,6 +229,41 @@ class TestPFSearchAndHTTP(unittest.TestCase):
         only_feats = self.engine.search("猛力攻击", entry_type="feat", limit=5)
         self.assertEqual(len(only_feats), 1)
         self.assertEqual(only_feats[0]["name_zh"], "猛力攻击")
+
+    def test_smart_anti_spam_and_dynamic_disambiguation(self):
+        # Ambiguous query "火" hits both 火球术 and 火焰箭 (no exact match) -> compact list, not full wall of text
+        hits_ambig = self.engine.search("火", entry_type="spell", limit=10)
+        txt_ambig = format_plain_text("火", hits_ambig, limit=1, mode="smart")
+        self.assertIn("查到 2 个相关词条", txt_ambig)
+        self.assertIn("[法术] 火球术", txt_ambig)
+        self.assertIn("[法术] 火焰箭", txt_ambig)
+        # Non-colliding names stay clean without parens
+        self.assertNotIn("Fireball", txt_ambig)
+
+        # Forced detail mode still expands top hit
+        txt_detail = format_plain_text("火", hits_ambig, limit=1, mode="detail")
+        self.assertIn("学派 ", txt_detail)
+        self.assertNotIn("查到 2 个相关词条", txt_detail)
+
+        # Exact match "火球术" expands detail directly even if other hits exist
+        hits_exact = self.engine.search("火球术", entry_type="auto", limit=10)
+        txt_exact = format_plain_text("火球术", hits_exact, limit=1, mode="smart")
+        self.assertTrue(txt_exact.startswith("火球术 (Fireball)"))
+
+        # Dynamic disambiguation: distinct English names vs same English name across two books
+        mock_items = [
+            {"type_label": "物品", "name_zh": "独特道具", "name_en": "Unique", "title": "独特道具", "page_group": "PZO1123 极限装备（UE）", "page_title": "奇物"},
+            {"type_label": "法术", "name_zh": "同名法术", "name_en": "Alpha Spell", "title": "同名法术", "page_group": "PZO1110 核心规则书（CRB）", "page_title": "CRB"},
+            {"type_label": "法术", "name_zh": "同名法术", "name_en": "Beta Spell", "title": "同名法术", "page_group": "PZO1117 极限魔法（UM）", "page_title": "UM"},
+            {"type_label": "物品", "name_zh": "炼金油膏", "name_en": "Alchemical Grease", "title": "炼金油膏", "page_group": "按书目 / PZO1123 极限装备（Ultimate Equipment）", "page_title": "炼金"},
+            {"type_label": "物品", "name_zh": "炼金油膏", "name_en": "Alchemical Grease", "title": "炼金油膏", "page_group": "按书目 / PZO9410 冒险者的军械库（AA）", "page_title": "装备"},
+        ]
+        labels = format_disambiguated_labels(mock_items)
+        self.assertEqual(labels[0], "[物品] 独特道具")
+        self.assertEqual(labels[1], "[法术] 同名法术（Alpha Spell）")
+        self.assertEqual(labels[2], "[法术] 同名法术（Beta Spell）")
+        self.assertEqual(labels[3], "[物品] 炼金油膏（极限装备）")
+        self.assertEqual(labels[4], "[物品] 炼金油膏（冒险者的军械库）")
 
     def test_http_api_endpoints(self):
         srv = create_server(self.db_path, host="127.0.0.1", port=0)

@@ -42,7 +42,8 @@ def cmd_query(args):
     q = " ".join(args.query).strip()
     if not q:
         raise SystemExit("请输入查询词。")
-    fetch_n = max(args.limit + 5, 10) if args.candidates else args.limit
+    mode = "list" if args.list else ("detail" if args.detail else "smart")
+    fetch_n = max(args.limit + 5, 20) if (mode == "smart" or args.candidates) else args.limit
     hits = engine.search(q, entry_type=args.type, limit=fetch_n)
     if args.json:
         print(
@@ -58,6 +59,7 @@ def cmd_query(args):
             q,
             hits,
             limit=args.limit,
+            mode=mode,
             show_meta=args.meta,
             show_candidates=args.candidates,
             list_mode=args.list,
@@ -100,7 +102,8 @@ def build_parser() -> argparse.ArgumentParser:
         help="检索模式：auto（默认优先法术/物品）| spell | item | feat | page | all",
     )
     p_q.add_argument("-n", "--limit", type=int, default=1, help="返回条数（默认 1）")
-    p_q.add_argument("--list", action="store_true", help="仅列出候选标题与出处")
+    p_q.add_argument("--detail", action="store_true", help="强制展开第 1 条详情（跳过多候选防刷屏列表）")
+    p_q.add_argument("--list", action="store_true", help="仅列出候选标题（重名时自动消歧）")
     p_q.add_argument("--meta", action="store_true", help="附加类型与出处信息")
     p_q.add_argument("--candidates", action="store_true", help="附加其他相关候选")
     p_q.add_argument("--max-chars", type=int, default=0, help="单条最大字符数（0=不截断）")

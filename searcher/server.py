@@ -66,7 +66,7 @@ def make_handler(engine: PFSearchEngine):
                     "  type       auto（默认：优先法术/物品）| spell | item | feat | page | all\n"
                     "  limit      返回条数（默认 1，最大 20）\n"
                     "  format     text（默认纯文本）| json\n"
-                    "  mode       detail（默认）| list（仅列表）\n"
+                    "  mode       smart（默认：精确/唯一直接展开，多候选防刷屏列表）| detail（强制展开）| list（仅列表）\n"
                     "  meta       1=附加类型与出处\n"
                     "  candidates 1=附加其他相关候选\n"
                     "  max_chars  单条最大字符数（0=不截断）\n"
@@ -101,12 +101,12 @@ def make_handler(engine: PFSearchEngine):
                 entry_type = (params.get("type", ["auto"])[0] or "auto").strip()
                 limit = _parse_int(params, "limit", default=1, lo=1, hi=20)
                 fmt = (params.get("format", ["text"])[0] or "text").lower()
-                mode = (params.get("mode", ["detail"])[0] or "detail").lower()
+                mode = (params.get("mode", ["smart"])[0] or "smart").lower()
                 show_meta = _parse_bool(params, "meta", default=False)
                 show_candidates = _parse_bool(params, "candidates", default=False)
                 max_chars = _parse_int(params, "max_chars", default=0, lo=0, hi=50000)
 
-                fetch_n = max(limit + 5, 10) if show_candidates else limit
+                fetch_n = max(limit + 5, 20) if (mode == "smart" or show_candidates) else limit
                 hits = engine.search(q, entry_type=entry_type, limit=fetch_n)
 
                 if fmt == "json":
@@ -125,6 +125,7 @@ def make_handler(engine: PFSearchEngine):
                     q,
                     hits,
                     limit=limit,
+                    mode=mode,
                     show_meta=show_meta,
                     show_candidates=show_candidates,
                     list_mode=(mode == "list"),
